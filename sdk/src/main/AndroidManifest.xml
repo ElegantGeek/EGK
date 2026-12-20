@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="io.github.elegantgeek.egk">
+
+    <uses-sdk android:minSdkVersion="26" />
+
+    <!-- 前台服务 + 类型权限（AAR 合并进宿主 Manifest 时自动生效；纯 jar 集成需宿主自行声明） -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- 通知（Android 13+ 运行时权限仍需宿主向用户申请） -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- 开机 / 更新后由 EgkBootReceiver 恢复保活；持久 JobScheduler 任务也需要 -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <application>
+        <!-- 纯 SDK 模式的内置前台服务；AAR 合并到宿主 Manifest 时自动注册 -->
+        <service
+            android:name=".EgkKeepAliveService"
+            android:exported="false"
+            android:stopWithTask="false"
+            android:foregroundServiceType="specialUse|dataSync">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="local_background_keepalive_service" />
+        </service>
+
+        <!-- 进程外看门狗：JobScheduler 持久任务（跨进程死亡 / 重启拉起保活） -->
+        <service
+            android:name=".EgkWatchdogJobService"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <!-- 开机 / 应用更新后恢复保活 -->
+        <receiver
+            android:name=".EgkBootReceiver"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+    </application>
+
+</manifest>

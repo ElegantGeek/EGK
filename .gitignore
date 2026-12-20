@@ -1,0 +1,33 @@
+# build / 打包产物
+build/
+dist/
+*.zip
+*.tar.gz
+*.apk
+*.aab
+*.aar
+*.jar
+!libs/libxposed-api-102.jar
+
+# EGR 私有文件（绝不进 GitHub）
+RELEASE.md
+.egr-cloud.json
+
+# 本地/签名/环境
+.gradle/
+.kotlin/
+target/
+node_modules/
+__pycache__/
+.git/
+.idea/
+.DS_Store
+keystore.properties
+local.properties
+keys/
+*.jks
+*.keystore
+creds*.json
+.curlrc-*
+*.log
+*.iml
