@@ -423,8 +423,8 @@ public final class EgkXposed {
                             if (self instanceof Service
                                     && Egk.isOurService((Service) self)) {
                                 Egk.handleServiceDestroyed((Service) self);
-                                return null;
                             }
+                            // 保留宿主 Service 原始 onDestroy，避免跳过其资源清理逻辑。
                             return chain.proceed();
                         });
                 result.serviceDestroyHooked = true;
@@ -443,8 +443,8 @@ public final class EgkXposed {
                             if (self instanceof Service
                                     && Egk.isOurService((Service) self)) {
                                 Egk.handleServiceTimeout((Service) self);
-                                return null;
                             }
+                            // 保留宿主 Service 原始 onTimeout，避免跳过其超时清理逻辑。
                             return chain.proceed();
                         });
                 result.serviceTimeoutHooked = true;

@@ -3,18 +3,18 @@
 
 ## 功能
 
-**EGK 3.0.1** 支持两种接入方式：普通 App 集成 AAR 即可零 Hook 保活；LSPosed 模块（libxposed API 102）也可以通过 `egk-xposed` 适配层直接复用同一套内核。
+**EGK 3.0.2** 支持两种接入方式：普通 App 集成 AAR 即可零 Hook 保活；LSPosed 模块（libxposed API 102）也可以通过 `egk-xposed` 适配层直接复用同一套内核。
 
 3.0 起彻底移除音频保活、WakeLock、WifiLock，避免持续占用音频通路与阻止 CPU 休眠；默认只保留「前台服务常驻通知 + 屏幕感知通知补发 + 清理后重启 + 看门狗」。
 
 - 核心库：`io.github.elegantgeek.egk`（Android Java 8 字节码，minSdk 26，零第三方依赖）
 - Xposed 适配层（可选）：`io.github.elegantgeek.egk.xposed.EgkXposed`（libxposed API 102，仅编译期依赖）
 - 产物：
-  - `dist/egk-3.0.1.aar` — 核心库 + Manifest（自动注册内置前台服务 / JobService / BootReceiver）+ consumer `proguard.txt`
-  - `dist/egk-3.0.1.jar` — 核心库（纯 SDK / 嵌入 App）
-  - `dist/egk-xposed-3.0.1.jar` — LSPosed / Xposed 生命周期适配层
-  - `dist/egk-source-3.0.1.zip` — 核心源码包
-  - `EGK-v3.0.1.zip` — 完整工程包（含 dist，排除 `build/`）
+  - `dist/egk-3.0.2.aar` — 核心库 + Manifest（自动注册内置前台服务 / JobService / BootReceiver）+ consumer `proguard.txt`
+  - `dist/egk-3.0.2.jar` — 核心库（纯 SDK / 嵌入 App）
+  - `dist/egk-xposed-3.0.2.jar` — LSPosed / Xposed 生命周期适配层
+  - `dist/egk-source-3.0.2.zip` — 核心源码包
+  - `EGK-v3.0.2.zip` — 完整工程包（含 dist，排除 `build/`）
 
 ## 保活机制（3.0）
 
@@ -117,6 +117,11 @@ EgkXposed.InstallResult r = EgkXposed.installUniversal(module, classLoader);
 
 `EgkDiagnostics` 字段：`version`、`enabled`、`requested`、`active`、`serviceBound`、`notificationOurs`、`notificationsEnabled`、`batteryOptimizationIgnored`、`backgroundRestricted`、`watchdogArmed`、`screenInteractive`。
 
+## 3.0.2 修复
+
+- Xposed 适配层接管宿主前台服务时，`onDestroy` / `onTimeout` 在完成 EGK 清理后继续放行宿主原始实现，避免跳过宿主资源清理；
+- 版本号升至 `3.0.2` / `versionCode=5`。
+
 ## 3.0.1 修复
 
 - 修复「启动请求尚未落地即收到 stop / ACTION_STOP」时，迟到的 `onStartCommand` 仍可能把服务重新拉起的问题；
@@ -133,7 +138,7 @@ EgkXposed.InstallResult r = EgkXposed.installUniversal(module, classLoader);
 - **删除**：`EgkAudioKeepAlive`、`EgkWakeLock`、`EgkWifiLock` 及全部相关配置、诊断字段、Manifest 权限 `WAKE_LOCK` / `FOREGROUND_SERVICE_MEDIA_PLAYBACK`。
 - **新增**：屏幕感知通知监控、`EgkPowerGuide` 三步 ColorOS 引导、`EgkDiagnostics.backgroundRestricted` / `screenInteractive`。
 - **修复**：`stop()` 后 onDestroy 自动复活；`ACTION_STOP` 未清理看门狗；`autoServiceClass()` 可能选中远端进程 Service；API 23–30 看门狗精确闹钟判断；内置服务 Android 15+ dataSync 6h 限制（改用 specialUse）。
-- **版本**：3.0.0 为 `versionCode=3`；当前 3.0.1 为 `versionCode=4`（修复项见上）。
+- **版本**：3.0.0 为 `versionCode=3`；3.0.1 为 `versionCode=4`；当前 3.0.2 为 `versionCode=5`（修复项见上）。
 
 ## 技术栈 / 目录
 
@@ -168,7 +173,7 @@ JDK 17 + `android-33/android.jar` + build-tools 36.0.0 D8。流程：注入 `Egk
 
 ## 版本与发布
 
-- 当前版本：3.0.1（versionCode 4）
-- 产物 / 下载：项目 `dist/` 下的 `egk-3.0.1.aar`、`egk-3.0.1.jar`、`egk-xposed-3.0.1.jar`、`egk-source-3.0.1.zip`，以及完整工程包 `EGK-v3.0.1.zip`。
+- 当前版本：3.0.2（versionCode 5）
+- 产物 / 下载：项目 `dist/` 下的 `egk-3.0.2.aar`、`egk-3.0.2.jar`、`egk-xposed-3.0.2.jar`、`egk-source-3.0.2.zip`，以及完整工程包 `EGK-v3.0.2.zip`。
 - 源码仓库：https://github.com/ElegantGeek/EGK （main）
-- GitHub Release：尚未发布（首发版本 3.0.1）。
+- GitHub Release：尚未发布（首发版本 3.0.2）。
