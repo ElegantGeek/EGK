@@ -2,8 +2,8 @@ package io.github.elegantgeek.egk;
 
 /** 构建时由 build.sh 从 version.properties 生成，请勿手改。 */
 final class EgkBuildInfo {
-    static final String VERSION_NAME = "3.0.2";
-    static final int VERSION_CODE = 5;
+    static final String VERSION_NAME = "3.1.0";
+    static final int VERSION_CODE = 6;
 
     private EgkBuildInfo() {
     }

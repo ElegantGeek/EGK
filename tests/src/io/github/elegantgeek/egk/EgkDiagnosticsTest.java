@@ -4,9 +4,9 @@ package io.github.elegantgeek.egk;
 public class EgkDiagnosticsTest {
     public static void main(String[] args) {
         EgkDiagnostics d = new EgkDiagnostics(
-                "3.0.2", true, true, true, true, true, true, true, false, true, true);
+                "3.1.0", true, true, true, true, true, true, true, false, true, true);
         String s = d.toString();
-        String[] fields = {"version=3.0.2", "enabled=true", "requested=true", "active=true",
+        String[] fields = {"version=3.1.0", "enabled=true", "requested=true", "active=true",
                 "serviceBound=true", "notificationOurs=true",
                 "notificationsEnabled=true", "batteryOptimizationIgnored=true",
                 "backgroundRestricted=false", "watchdogArmed=true", "screenInteractive=true"};
