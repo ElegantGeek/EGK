@@ -27,8 +27,7 @@ EGK 只有一套 SDK 内核与一套固定通知模板；普通 App 与 LSPosed 
 - `dist/egk-<版本>.aar` — 核心库 + Manifest（自动注册内置前台服务 / JobService / BootReceiver）+ consumer `proguard.txt`；
 - `dist/egk-<版本>.jar` — 核心库（纯 SDK / 嵌入 App）；
 - `dist/egk-xposed-<版本>.jar` — LSPosed / Xposed 生命周期适配层（装进模块 APK，注入目标 App 进程）；
-- `dist/egk-source-<版本>.zip` — SDK 源码包（单根目录 `EGK/`，不含 `skill/`、`build/`、`dist/`、私有文件）；
-- `EGK-v<版本>.zip` — SDK 完整工程包（源码 + 当前 `dist/`，不含 `skill/`、`build/`、私有文件）。
+- `EGK-v<版本>.zip` — SDK 完整工程包（单根目录 `EGK/`，包含 SDK 源码 + 当前 `dist/` 产物，不含 `skill/`、`build/`、私有文件）。
 
 ## 构建与运行
 
@@ -37,7 +36,7 @@ cd EGK
 bash build.sh
 ```
 
-流程：注入 `EgkBuildInfo` → 编译核心 / Xposed / AAR（内置 `proguard.txt`）→ 核心库与 Xposed 适配层 D8 校验 → 编译 sample → 运行 6 项 JVM 单测 → 打 SDK 源码包与完整工程包。
+流程：注入 `EgkBuildInfo` → 编译核心 / Xposed / AAR（内置 `proguard.txt`）→ 核心库与 Xposed 适配层 D8 校验 → 编译 sample → 运行 6 项 JVM 单测 → 打 SDK 完整工程包（含源码与 `dist/`）。
 
 **验证边界**：编译、核心库与 Xposed 适配层 D8、sample 编译、6 项 JVM 单测（`EgkBackoffTest`、`EgkConfigTest`、`EgkLanAddressTest`、`EgkDiagnosticsTest`、`EgkServiceResolverTest`、`EgkPowerGuideTest`）通过；尚未在真机 / 模拟器实测，`EgkController` / `EgkWatchdog` / Xposed 生命周期的系统行为目前仅做静态审查，无设备级自动化测试。`specialUse` 前台服务类型在 Google Play 上架时需按要求申报；侧载 / 企业分发可直接使用。
 
@@ -161,7 +160,6 @@ EgkXposed.InstallResult r = EgkXposed.installUniversal(module, classLoader);
   - `egk-3.2.0.aar`
   - `egk-3.2.0.jar`
   - `egk-xposed-3.2.0.jar`
-  - `egk-source-3.2.0.zip`
   - `EGK-v3.2.0.zip`
   - `EGK-CHANGELOG-v3.2.0.md`
   - `EGK-SHA256SUMS-v3.2.0.txt`
