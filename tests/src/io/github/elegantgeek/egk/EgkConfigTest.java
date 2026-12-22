@@ -17,12 +17,22 @@ public class EgkConfigTest {
 
         EgkConfig cfg = new EgkConfig.Builder()
                 .serviceClassName("com.example.HostService")
-                .notificationTitle("MCP 服务")
+                .projectName("WPS笔记")
+                .notificationTitle("旧标题（应忽略）")
                 .notificationActionLabel("停止服务")
+                .contentProvider(ctx -> "MCP 地址（应忽略）")
+                .channelName("旧通道（应忽略）")
+                .channelDescription("旧描述（应忽略）")
                 .build();
         check("com.example.HostService".equals(cfg.getServiceClassName()), "service class");
-        check("MCP 服务".equals(cfg.getNotificationTitle()), "title");
-        check("停止服务".equals(cfg.getNotificationActionLabel()), "action label");
+        check("WPS笔记".equals(cfg.getProjectName()), "project name");
+        check("WPS笔记 服务".equals(cfg.getNotificationTitle()), "fixed title");
+        check("后台保活运行中".equals(cfg.getChannelDescription()), "fixed text");
+        check("停止保活".equals(cfg.getNotificationActionLabel()), "fixed action label");
+        check("WPS笔记 服务".equals(cfg.getChannelName()), "channel title matches fixed title");
+        check(cfg.getContentProvider() == null, "dynamic content provider ignored");
+        check("EGK 服务".equals(new EgkConfig.Builder().serviceClassName("x").build()
+                .getNotificationTitle()), "default project name");
         check(cfg.isWatchdogEnabled(), "watchdog default true");
         check(cfg.isJobWatchdogEnabled(), "jobWatchdog default true");
         check(cfg.getWatchdogIntervalMs() == 15L * 60L * 1000L, "watchdog interval 15m");

@@ -7,7 +7,7 @@ import java.util.Enumeration;
 import java.util.Locale;
 
 /**
- * 局域网地址选择工具（从 WPSNoteMcp 的 McpJsInterface.firstLanIpv4 提取）。
+ * 通用局域网地址选择工具（挑选可用的 IPv4 地址）。
  *
  * 通知正文默认只需要一个「可直接连接」的地址：优先真实 Wi-Fi / 有线网卡 IPv4，
  * 隧道 / VPN（tun / wg / tailscale / easytier 等）仅作兜底，没有可用地址时返回空串。

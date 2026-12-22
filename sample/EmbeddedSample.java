@@ -32,11 +32,7 @@ public final class EmbeddedSample {
                 .watchdogEnabled(true)                     // Alarm 心跳 + JobScheduler 持久任务 + 开机恢复
                 .watchdogIntervalMs(15L * 60L * 1000L)
                 .channelId("egk_demo_keepalive")
-                .channelName("EGK 保活")
-                .channelDescription("EGK 后台保活通知")
-                .notificationTitle("EGK 运行中")
-                .notificationActionLabel("停止服务")
-                .contentProvider(ctx -> "点按打开示例 App")
+                .projectName("EGK")                        // 固定通知模板：EGK 服务 / 后台保活运行中 / 停止保活
                 .contentIntent(ctx -> ctx.getPackageManager()
                         .getLaunchIntentForPackage(ctx.getPackageName()))
                 .enabledController(new EgkConfig.InMemoryEnabledController(false))

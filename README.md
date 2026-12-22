@@ -1,39 +1,45 @@
 # EGK — Elegant Geek Keep
-> 面向 Android 开发者的纯通知驱动通用后台保活 SDK：普通 App 集成 AAR 即可零 Hook 保活，LSPosed 模块可通过可选适配层复用同一套内核。
+> 面向 Android 开发者的纯通知驱动通用后台保活 SDK：普通 App 集成 AAR 即可零 Hook 保活；LSPosed 模块通过可选适配层把同一套内核注入目标 App 进程，由目标 App 自己的前台服务执行（不是 LSPosed 模块 APK 自己运行）。
 
 ## 功能
 
-**EGK 3.1.3** 支持两种接入方式：普通 App 集成 AAR 即可零 Hook 保活；LSPosed 模块（libxposed API 102）也可以通过 `egk-xposed` 适配层直接复用同一套内核。
+EGK 只有一套 SDK 内核与一套固定通知模板；普通 App 与 LSPosed 只是接入路径不同。
 
-3.0 起彻底移除音频保活、WakeLock、WifiLock，避免持续占用音频通路与阻止 CPU 休眠；默认只保留「前台服务常驻通知 + 屏幕感知通知补发 + 清理后重启 + 看门狗」。
+- **普通 App（AAR / 纯 SDK）**：引入 `egk-<版本>.aar`，在 `Application.onCreate` 初始化即可使用内置 `EgkKeepAliveService`，零 Hook。
+- **LSPosed 模块**：引入核心 jar + `egk-xposed-<版本>.jar`；模块只负责把 Hook 安装进目标 App 进程，EGK 初始化、通知与保活都在目标 App 主进程内由目标 App 已有前台服务运行，**不是 LSPosed 模块 APK / 模块进程自己运行保活**。
+- **固定通知模板**：标题 `<项目名> 服务`、正文 `后台保活运行中`、展开后唯一操作 `停止保活`；不提供自定义标题 / 正文 / 按钮 / 额外操作。普通 App 的 `.projectName(...)` 填自己的项目名；LSPosed 模式必须填**目标 App 的项目名/显示名**，不填模块自身名。
+- **纯通知驱动保活**：前台服务常驻通知 + 屏幕感知通知补发 + 服务被清理后退避重启 + AlarmManager / JobScheduler / 开机看门狗 + ColorOS 优先的三步系统设置引导。
+- **零音频 / 零 WakeLock / 零 WifiLock**：3.0 起彻底移除音频保活、WakeLock、WifiLock，避免持续占用音频通路与阻止 CPU 休眠，无 root / 无障碍依赖。
+- **通用化核心**：`io.github.elegantgeek.egk`（Android Java 8 字节码，minSdk 26，零第三方依赖）；`io.github.elegantgeek.egk.xposed.EgkXposed` 仅编译期依赖 libxposed API 102。
 
-- 核心库：`io.github.elegantgeek.egk`（Android Java 8 字节码，minSdk 26，零第三方依赖）
-- Xposed 适配层（可选）：`io.github.elegantgeek.egk.xposed.EgkXposed`（libxposed API 102，仅编译期依赖）
-- 产物：
-  - `skill/egk/SKILL.md` — 对接开发 Skill（EGK V3.1.3，给独立管理对话或模块开发者使用）
-  - `dist/egk-3.1.3.aar` — 核心库 + Manifest（自动注册内置前台服务 / JobService / BootReceiver）+ consumer `proguard.txt`
-  - `dist/egk-3.1.3.jar` — 核心库（纯 SDK / 嵌入 App）
-  - `dist/egk-xposed-3.1.3.jar` — LSPosed / Xposed 生命周期适配层
-  - `dist/egk-source-3.1.3.zip` — 核心源码包
-  - `EGK-v3.1.3.zip` — 完整工程包（含 dist，排除 `build/`）
+## 技术栈 / 目录
 
-## 保活机制（3.0）
+- **技术栈**：Java 8 字节码、Android SDK（minSdk 26）；构建使用 JDK 17、`android-33` 的 `android.jar`、build-tools 36.0.0 D8；Xposed 适配层编译期依赖 libxposed API 102，不随核心库分发。
+- `sdk/src/main/java/io/github/elegantgeek/egk/` — 保活核心、配置、通知、看门狗、ColorOS 引导；
+- `sdk/src/xposed/java/io/github/elegantgeek/egk/xposed/` — LSPosed 生命周期与 WebView 适配；
+- `sample/` — 纯 SDK、LSPosed 通用与 WPS 接入示例（仅示例，不参与 SDK 打包）；
+- `tests/src/` — 纯 JVM 单测；
+- `skill/egk/` — 仓库内独立维护的对接 Skill 子项目，不随 SDK 版本与 SDK 产物发布；
+- `dist/` — 构建产物；`build.sh` — 一键构建、D8 校验、单测与打包。
 
-1. **前台服务 + 常驻通知**：`EgkKeepAliveService` 或宿主已有 FGS；`START_STICKY`、`stopWithTask=false`、`exported=false`。内置服务默认声明 `specialUse|dataSync`，Android 14+ 自动用 `specialUse`（避免 Android 15+ dataSync 24 小时累计 6 小时超时），旧系统回落 Manifest 声明。
-2. **屏幕感知通知监控**：
-   - 屏幕亮着时每 2 秒（可配）用 `getActiveNotifications()` 检查，通知被划掉立即通过 `startForeground()` 或 `notify()` 重发；
-   - 屏幕熄灭时暂停轮询，不持有 WakeLock，CPU 可正常休眠；
-   - 收到 `ACTION_SCREEN_ON` 立刻补查一次；
-   - 通知总开关或通道被关闭时按 `2s → 4s → … → 60s` 退避，不无限重发。
-3. **服务被清理后重启**：`onDestroy` 时开关仍开启则按 `800ms → 1.6s → … → 60s`、最多 5 次重新拉起；显式 `stop()` / `ACTION_STOP` 会置停止标记，不会被 onDestroy 自动复活。
-4. **看门狗兜底**：AlarmManager 15 分钟心跳（`PendingIntent.getForegroundService`）+ JobScheduler 持久周期任务（仅内置服务）+ `BOOT_COMPLETED` / `MY_PACKAGE_REPLACED` 恢复；`onTaskRemoved` 时重新布防。
-5. **WebView 恢复辅助**：
-   - 纯 SDK：宿主在 WebView 暂停入口判断 `Egk.shouldBlockWebViewPause()`，或每次调用前执行 `webView.resumeTimers()` + `webView.onResume()`；
-   - LSPosed：`EgkXposed` 默认拦截 `WebView.onPause()` / `pauseTimers()`（`Options().blockWebViewPause(false)` 可关），保活开启时阻止 JS 定时器冻结。
-6. **ColorOS 优先的系统设置引导**：`EgkPowerGuide` / `Egk.powerGuideSteps()` 提供三步：
-   - 允许后台运行 / 关闭省电优化（ColorOS 合并为「完全允许后台行为」）
-   - 允许自启动
-   - 最近任务加锁
+### 构建产物
+
+- `dist/egk-<版本>.aar` — 核心库 + Manifest（自动注册内置前台服务 / JobService / BootReceiver）+ consumer `proguard.txt`；
+- `dist/egk-<版本>.jar` — 核心库（纯 SDK / 嵌入 App）；
+- `dist/egk-xposed-<版本>.jar` — LSPosed / Xposed 生命周期适配层（装进模块 APK，注入目标 App 进程）；
+- `dist/egk-source-<版本>.zip` — SDK 源码包（单根目录 `EGK/`，不含 `skill/`、`build/`、`dist/`、私有文件）；
+- `EGK-v<版本>.zip` — SDK 完整工程包（源码 + 当前 `dist/`，不含 `skill/`、`build/`、私有文件）。
+
+## 构建与运行
+
+```bash
+cd EGK
+bash build.sh
+```
+
+流程：注入 `EgkBuildInfo` → 编译核心 / Xposed / AAR（内置 `proguard.txt`）→ 核心库与 Xposed 适配层 D8 校验 → 编译 sample → 运行 6 项 JVM 单测 → 打 SDK 源码包与完整工程包。
+
+**验证边界**：编译、核心库与 Xposed 适配层 D8、sample 编译、6 项 JVM 单测（`EgkBackoffTest`、`EgkConfigTest`、`EgkLanAddressTest`、`EgkDiagnosticsTest`、`EgkServiceResolverTest`、`EgkPowerGuideTest`）通过；尚未在真机 / 模拟器实测，`EgkController` / `EgkWatchdog` / Xposed 生命周期的系统行为目前仅做静态审查，无设备级自动化测试。`specialUse` 前台服务类型在 Google Play 上架时需按要求申报；侧载 / 企业分发可直接使用。
 
 ## 使用
 
@@ -43,9 +49,7 @@
 // Application.onCreate()
 Egk.init(app, new EgkConfig.Builder()
         .useBuiltInService()                 // 内置 EgkKeepAliveService
-        .notificationTitle("后台服务")
-        .notificationActionLabel("停止服务")
-        .contentProvider(ctx -> "后台服务运行中")
+        .projectName("MyApp")                // 普通 App 填自己的项目名：MyApp 服务 / 后台保活运行中 / 停止保活
         .enabledController(new EgkConfig.InMemoryEnabledController(false))
         .enabledCallback(enabled -> { /* 同步宿主业务状态 */ })
         .build());
@@ -82,9 +86,14 @@ Egk.openPowerGuideStep(activity, EgkPowerGuide.STEP_AUTO_START); // 自启动（
 
 ### LSPosed 模式
 
+> **运行位置**：`egk-xposed` 只是装进 LSPosed 模块 APK 的适配层。模块负责把 Hook 安装到目标 App 进程，EGK 的初始化、通知和保活都**注入并在目标 App 主进程内运行**，由目标 App 已有的前台服务承担；**不是 LSPosed 模块 APK / 模块进程自己运行保活**。模块不能调用 `useBuiltInService()`，也不要在模块自己的 Service / 通知里做保活。
+>
+> **通知显示名**：LSPosed 模式的 `.projectName(...)` 填**目标 App 的项目名/显示名**，不填模块自身名。例如模块 `WPSNoteMcp` 注入目标 App `WPS笔记`，通知标题应显示 `WPS笔记 服务`。
+
 ```java
 Egk.init(new EgkConfig.Builder()
         .autoServiceClass()          // 或显式 serviceClassName("com.app.MyFgsService")
+        .projectName("WPS笔记")      // 目标 App 项目名（不是模块名）：WPS笔记 服务 / 后台保活运行中 / 停止保活
         .enabledController(hostPrefsController)
         .build());
 
@@ -96,9 +105,16 @@ EgkXposed.InstallResult r = EgkXposed.installUniversal(module, classLoader);
 - `EgkXposed` 负责 Hook `Application.attachBaseContext` / `Instrumentation.callActivityOnResume` / 服务 `onStartCommand`、`onDestroy`、`onTimeout` / WebView `onPause`、`pauseTimers`；模块作者不用自己写保活 Hook。
 - 示例见 `sample/WpsNoteEgkSample.java`、`sample/UniversalEgkSample.java`。
 
-### 对接 Skill（`skill/egk/SKILL.md`）
+### 保活机制（3.x）
 
-`skill/egk/SKILL.md`（EGK V3.1.3）是给独立管理对话或模块开发者使用的对接开发手册，覆盖纯 SDK、LSPosed 与混合三模式、权限、构建验证和红线；直接让管理对话读取它即可，不需要改 SDK 核心。
+1. **前台服务 + 固定模板常驻通知**：`EgkKeepAliveService` 或宿主已有 FGS；`START_STICKY`、`stopWithTask=false`、`exported=false`。内置服务默认声明 `specialUse|dataSync`，Android 14+ 自动用 `specialUse`（避免 Android 15+ dataSync 24 小时累计 6 小时超时），旧系统回落 Manifest 声明。
+   - 通知标题 `<项目名> 服务`、正文 `后台保活运行中`、展开后唯一操作 `停止保活`；
+   - 旧自定义通知 API 仅兼容保留，传入值会被忽略。
+2. **屏幕感知通知监控**：亮屏每 2 秒（可配）用 `getActiveNotifications()` 检查，通知被划掉立即重发；熄屏暂停轮询、不持有 WakeLock，收到 `ACTION_SCREEN_ON` 立刻补查；通知总开关或通道关闭时按 `2s → 4s → … → 60s` 退避。
+3. **服务被清理后重启**：`onDestroy` 时开关仍开启则按 `800ms → 1.6s → … → 60s`、最多 5 次重新拉起；显式 `stop()` / `ACTION_STOP` 置停止标记，不会被 `onDestroy` 自动复活。
+4. **看门狗兜底**：AlarmManager 15 分钟心跳 + JobScheduler 持久周期任务（仅内置服务）+ `BOOT_COMPLETED` / `MY_PACKAGE_REPLACED` 恢复；`onTaskRemoved` 时重新布防。
+5. **WebView 恢复辅助**：纯 SDK 由宿主在 WebView 暂停入口判断 `Egk.shouldBlockWebViewPause()` 或调用 `resumeTimers()` / `onResume()`；LSPosed 由 `EgkXposed` 默认拦截 `WebView.onPause()` / `pauseTimers()`（`Options().blockWebViewPause(false)` 可关）。
+6. **ColorOS 优先的系统设置引导**：`EgkPowerGuide` 提供三步——完全允许后台行为、允许自启动、最近任务加锁。
 
 ### 配置项（EgkConfig.Builder）
 
@@ -107,9 +123,11 @@ EgkXposed.InstallResult r = EgkXposed.installUniversal(module, classLoader);
 | `useBuiltInService()` / `serviceClassName()` / `autoServiceClass()` | 必填 | 服务来源 |
 | `actionStart` / `actionStop` | `io.github.elegantgeek.egk.action.START/STOP` | 内部启停 action |
 | `stopBroadcastAction` | `<包名>.action.EGK_STOP_FROM_NOTIFICATION` | 通知停止按钮广播 |
-| `channelId` / `channelName` / `channelDescription` | `egk_service` / `后台服务` / `后台服务保活通知` | 通知通道 |
-| `notificationId` / `notificationTitle` / `notificationActionLabel` / `notificationColor` | `0x5750` / `后台服务` / `停止服务` / `#313333` | 通知 |
-| `contentProvider` / `contentIntent` | 空串 / 启动页 | 通知正文与点击 |
+| `channelId` | `egk_service` | 通知通道 ID（通道名 / 描述固定为通知模板） |
+| `projectName` | `EGK` | 项目名前缀，通知标题固定为 `<项目名> 服务`；普通 App 填自己的项目名，LSPosed 填目标 App 的项目名/显示名（不是模块名） |
+| `notificationId` / `notificationColor` | `0x5750` / `#313333` | 通知 ID / 颜色 |
+| `contentIntent` | 启动页 | 点击通知正文的跳转（不影响固定模板） |
+| `notificationTitle` / `notificationActionLabel` / `contentProvider` / `channelName` / `channelDescription` | 已废弃 | 仅为兼容保留，传入值被忽略；标题 / 正文 / 按钮 / 通道名固定 |
 | `enabledController` / `enabledCallback` | 内存开关(true) | 宿主开关读写与停止回调 |
 | `log` | `EgkLog.DEFAULT` | 日志（tag `Egk`） |
 | `notifyCheckIntervalMs` / `notifyBackoffMaxMs` | `2000` / `60000` | 通知检查周期 / 退避上限 |
@@ -124,70 +142,7 @@ EgkXposed.InstallResult r = EgkXposed.installUniversal(module, classLoader);
 
 `EgkDiagnostics` 字段：`version`、`enabled`、`requested`、`active`、`serviceBound`、`notificationOurs`、`notificationsEnabled`、`batteryOptimizationIgnored`、`backgroundRestricted`、`watchdogArmed`、`screenInteractive`。
 
-## 3.1.3 变更
-
-- 对接 Skill `egk` V3.1.2 → V3.1.3：`SRC` 键补充公开仓库与 Release 地址（https://github.com/ElegantGeek/EGK ），未指定仓库时仍先问、不自行猜测；
-- 统一版本对齐：SDK 升至 `3.1.3` / `versionCode=8`（相对 3.1.2 仅版本号变化，功能与 API 不变），与 `skill/egk/SKILL.md` 的 V3.1.3 一致；
-- SDK 产物、源码包、对接 Skill 与校验文件随 GitHub Release `v3.1.3` 同一批发布。
-
-## 3.1.2 变更
-
-- 统一版本对齐：SDK 升至 `3.1.2` / `versionCode=7`（相对 3.1.0 仅版本号变化，功能与 API 不变），与 `skill/egk/SKILL.md` 的 V3.1.2 一致；
-- 对接 Skill 板块按 EGS V3.7.0 修正：目录改为 `skill/egk/SKILL.md`（目录名与 `name: egk` 一致）；SDK 基线事实同步至 3.1.2 / `versionCode=7`，Skill 版本 V3.1.1 → V3.1.2；
-- SDK 产物、源码包、对接 Skill 与校验文件随 GitHub Release `v3.1.2` 同一批发布。
-
-## 3.1.0 变更
-
-- 统一版本号：SDK 与 `skill/` 对接 Skill 同为 `3.1.0`（`versionCode=6`），相对 3.0.2 仅版本号变化，SDK 功能与 API 不变；
-- 合并为同一个 GitHub 大项目：根目录是 SDK，新增 `skill/SKILL.md` 对接 Skill 板块；
-- SDK 产物、源码包、对接 Skill 与校验文件随 GitHub Release `v3.1.0` 同一批发布。
-
-## 3.0.2 修复
-
-- Xposed 适配层接管宿主前台服务时，`onDestroy` / `onTimeout` 在完成 EGK 清理后继续放行宿主原始实现，避免跳过宿主资源清理；
-- 版本号升至 `3.0.2` / `versionCode=5`。
-
-## 3.0.1 修复
-
-- 修复「启动请求尚未落地即收到 stop / ACTION_STOP」时，迟到的 `onStartCommand` 仍可能把服务重新拉起的问题；
-- 公共 `start()` / `stop()` / `onPrefsChanged()` 统一投递到主线程串行执行，并丢弃过期的异步启停任务；
-- 修复 Xposed 服务 Hook 命中父类实现时，可能误接管宿主其它 Service 的问题；
-- 修复 `EgkBackoff` 在超大延迟配置下的乘法溢出问题；
-- 通知补发与刷新前补齐通知通道；通知存活判断同时匹配 `channelId`，避免同 ID 通知误判；
-- 看门狗 `disarm` 在服务类名暂时无法解析时，使用最近一次布防的服务类名兜底取消闹钟；
-- Android 15+ FGS 超时（如显式 dataSync 配额耗尽）后跳过立即自动重启，交由看门狗或下次回前台恢复，避免 `onTimeout → 重启 → 再超时` 紧循环；
-- 清理旧版媒体保活、mediaPlayback 排序与 API 版本注释残留，版本号升至 `3.0.1` / `versionCode=4`。
-
-## 相比 2.0 的变更
-
-- **删除**：`EgkAudioKeepAlive`、`EgkWakeLock`、`EgkWifiLock` 及全部相关配置、诊断字段、Manifest 权限 `WAKE_LOCK` / `FOREGROUND_SERVICE_MEDIA_PLAYBACK`。
-- **新增**：屏幕感知通知监控、`EgkPowerGuide` 三步 ColorOS 引导、`EgkDiagnostics.backgroundRestricted` / `screenInteractive`。
-- **修复**：`stop()` 后 onDestroy 自动复活；`ACTION_STOP` 未清理看门狗；`autoServiceClass()` 可能选中远端进程 Service；API 23–30 看门狗精确闹钟判断；内置服务 Android 15+ dataSync 6h 限制（改用 specialUse）。
-- **版本**：3.0.0 为 `versionCode=3`；3.0.1 为 `versionCode=4`；3.0.2 为 `versionCode=5`；3.1.0 为 `versionCode=6`；3.1.2 为 `versionCode=7`；当前 3.1.3 为 `versionCode=8`（修复项见上）。
-
-## 技术栈 / 目录
-
-- **技术栈**：Java 8 字节码、Android SDK（minSdk 26）；构建使用 JDK 17、android-33 `android.jar`、build-tools 36.0.0 D8；Xposed 适配层编译期依赖 libxposed API 102，不随核心库分发。
-- **目录**：
-  - `sdk/src/main/java/io/github/elegantgeek/egk/` — 保活核心、配置、看门狗、ColorOS 引导；
-  - `sdk/src/xposed/java/io/github/elegantgeek/egk/xposed/` — LSPosed 生命周期与 WebView 适配；
-  - `sample/` — 纯 SDK、LSPosed 通用与 WPS 接入示例；
-  - `tests/src/` — 纯 JVM 单测；
-  - `skill/egk/SKILL.md` — 独立维护的 EGK 对接开发 Skill；
-  - `dist/` — 构建产物；`build.sh` — 一键构建、D8 校验、单测与打包。
-
-## 构建与运行
-
-```bash
-cd EGK
-bash build.sh
-```
-
-JDK 17 + `android-33/android.jar` + build-tools 36.0.0 D8。流程：注入 `EgkBuildInfo` → 编译核心 / Xposed / AAR（内置 `proguard.txt`）→ 核心库与 Xposed 适配层 D8 校验 → 编译 sample → 运行 JVM 单测 → 打核心源码包与完整工程包（排除 `build/`）。
-
-**验证边界**：编译、核心库与 Xposed 适配层 D8、sample 编译、6 项 JVM 单测（`EgkBackoffTest`、`EgkConfigTest`、`EgkLanAddressTest`、`EgkDiagnosticsTest`、`EgkServiceResolverTest`、`EgkPowerGuideTest`）通过；尚未在真机 / 模拟器实测，`EgkController` / `EgkWatchdog` / Xposed 生命周期的系统行为目前仅做静态审查，无设备级自动化测试。`specialUse` 前台服务类型在 Google Play 上架时需按要求申报；侧载 / 企业分发可直接使用。
-
-## 使用注意
+### 使用注意
 
 - `specialUse` 需要 Android 14+ 支持；旧系统自动退回两参 `startForeground`，不影响运行。
 - ColorOS 上建议宿主把 `EgkPowerGuide` 三步展示给用户；系统白名单比任何代码保活都更稳定。
@@ -199,7 +154,32 @@ JDK 17 + `android-33/android.jar` + build-tools 36.0.0 D8。流程：注入 `Egk
 
 ## 版本与发布
 
-- 当前版本：3.1.3（versionCode 8）
-- 产物 / 下载：`dist/egk-3.1.3.aar`、`dist/egk-3.1.3.jar`、`dist/egk-xposed-3.1.3.jar`、`dist/egk-source-3.1.3.zip`、`skill/egk/SKILL.md`，以及完整工程包 `EGK-v3.1.3.zip`。
+- 当前版本：**3.2.0**（`versionCode=9`）
 - 源码仓库：https://github.com/ElegantGeek/EGK （main）
-- GitHub Release：https://github.com/ElegantGeek/EGK/releases/tag/v3.1.3 （EGK 3.1.3，SDK + skill 统一发布）。
+- GitHub Releases：https://github.com/ElegantGeek/EGK/releases/tag/v3.2.0
+- 本版 SDK 资产：
+  - `egk-3.2.0.aar`
+  - `egk-3.2.0.jar`
+  - `egk-xposed-3.2.0.jar`
+  - `egk-source-3.2.0.zip`
+  - `EGK-v3.2.0.zip`
+  - `EGK-CHANGELOG-v3.2.0.md`
+  - `EGK-SHA256SUMS-v3.2.0.txt`
+
+### 3.2.0 变更
+
+- 保活通知改为固定模板：标题 `<项目名> 服务`、正文 `后台保活运行中`、展开后唯一操作 `停止保活`；新增 `EgkConfig.Builder.projectName(String)`，旧的自定义标题 / 正文 / 按钮 API 保留为兼容空操作并被忽略；
+- 通知通道名称与描述同步固定，避免接入方自定义通知模板或把 URL 等动态内容写进保活通知；
+- 明确 LSPosed 模式运行位置：`egk-xposed` 仅作为适配层注入目标 App 进程，保活由目标 App 进程内已有前台服务运行，不是 LSPosed 模块 APK 自己运行；
+- 明确 LSPosed 模式 `projectName` 语义：必须填目标 App 的项目名/显示名（如 `WPS笔记`），不得填 LSPosed 模块自身名；
+- 清理 SDK 源码中的特定应用引用，核心保持通用。
+
+### 历史版本
+
+- **3.1.3** / versionCode 8：版本对齐更新；历史 Release 见 https://github.com/ElegantGeek/EGK/releases/tag/v3.1.3
+- **3.1.2** / versionCode 7：SDK 与 Skill 目录结构修正；历史 Release 见 https://github.com/ElegantGeek/EGK/releases/tag/v3.1.2
+- **3.1.0** / versionCode 6：统一仓库基线；历史 Release 见 https://github.com/ElegantGeek/EGK/releases/tag/v3.1.0
+- **3.0.2** / versionCode 5：修复 Xposed 接管宿主服务时 `onDestroy` / `onTimeout` 保留宿主原始实现；
+- **3.0.1** / versionCode 4：修复启停竞态、Xposed 服务 Hook 误命中、退避溢出、通知重发与看门狗取消；移除旧媒体保活残留；
+- **3.0.0** / versionCode 3：彻底移除音频保活、WakeLock、WifiLock；新增屏幕感知通知监控、`EgkPowerGuide` 与诊断字段；
+- 更早版本见 GitHub Releases 历史记录。

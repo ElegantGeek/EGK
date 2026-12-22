@@ -26,7 +26,7 @@ import io.github.libxposed.api.XposedModule;
  *   <li>{@code Instrumentation.callActivityOnResume}（通用，无需知道 Activity 类名）或指定 Activity {@code onResume}：
  *       宿主回到前台时按开关拉起/关闭保活；</li>
  *   <li>被接管的 ForegroundService：{@code onStartCommand / onDestroy / onTimeout} 路由到 SDK；</li>
- *   <li>{@code WebView.onPause()} / {@code WebView.pauseTimers()}（学习自 WPSNoteMcp 1.3.18）：
+ *   <li>{@code WebView.onPause()} / {@code WebView.pauseTimers()}：
  *       保活开启时拦截，避免退后台/息屏后 JS 定时器与异步回调队列被冻结。</li>
  * </ul>
  *
@@ -38,6 +38,10 @@ import io.github.libxposed.api.XposedModule;
  * EgkXposed.installUniversal(module, classLoader);
  * </pre>
  * 宿主需在调用本类前完成 {@link Egk#init(EgkConfig)}；多进程宿主只在主进程安装。
+ *
+ * 重要：本适配层只负责把 Hook 安装进目标 App 进程；保活初始化、通知与前台服务都在目标 App
+ * 进程内由目标 App 自己的已有 FGS 运行，不是 LSPosed 模块 APK / 模块进程自己运行保活。
+ * 配置的 {@code projectName} 必须填写目标 App 的项目名/显示名，不得填写 LSPosed 模块自身名。
  */
 public final class EgkXposed {
     private static final String TAG = "EgkXposed";
@@ -51,7 +55,7 @@ public final class EgkXposed {
 
     /** 安装选项。 */
     public static final class Options {
-        /** 是否拦截 WebView.onPause() / pauseTimers()（默认 true，对应 WPSNoteMcp 1.3.18 的后台保活点）。 */
+        /** 是否拦截 WebView.onPause() / pauseTimers()（默认 true，避免后台冻结 JS 定时器与回调）。 */
         public boolean blockWebViewPause = true;
 
         public Options blockWebViewPause(boolean value) {
@@ -307,7 +311,7 @@ public final class EgkXposed {
         }
     }
 
-    // ───────────────────────── WebView 后台保活（WPSNoteMcp 1.3.18） ─────────────────────────
+    // ───────────────────────── WebView 后台保活 ─────────────────────────
 
     /**
      * 保活开启时拦截 WebView.onPause() 与 WebView.pauseTimers()。

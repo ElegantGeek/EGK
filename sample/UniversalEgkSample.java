@@ -35,9 +35,7 @@ public final class UniversalEgkSample extends XposedModule {
 
         EgkConfig config = new EgkConfig.Builder()
                 .autoServiceClass()                  // 关键：自动解析宿主 FGS，通用任意 App
-                .notificationTitle("后台保活")
-                .notificationActionLabel("停止服务")
-                .contentProvider(ctx -> "保活运行中")
+                .projectName("TargetApp")            // 目标 App 项目名（不是模块名）：TargetApp 服务 / 后台保活运行中 / 停止保活
                 .enabledController(new PrefsEnabledController())
                 .build();
 

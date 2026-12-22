@@ -26,7 +26,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * 3) 通知总开关关闭或通道被关闭时按指数退避（2s → 4s → … → 60s）重试；
  * 4) 服务被系统销毁后若开关仍开启：按指数退避（默认 800ms 起、最多 5 次）重新拉起；
  * 5) 显式 stop() / ACTION_STOP 会置停止标记，保证 onDestroy 不再自动复活；
- * 6) 通知带纯文字「停止服务」按钮，点击后发广播通知宿主关闭开关。
+ * 6) 通知固定模板：标题 <项目名> 服务、正文「后台保活运行中」、唯一操作「停止保活」；点击后发广播通知宿主关闭开关。
  */
 final class EgkController {
     private static final long DEFAULT_NOTIFY_CHECK_INTERVAL_MS = 2000L;
@@ -734,9 +734,9 @@ final class EgkController {
         NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
         try {
-            NotificationChannel ch = new NotificationChannel(cfg.getChannelId(), cfg.getChannelName(),
-                    NotificationManager.IMPORTANCE_LOW);
-            ch.setDescription(cfg.getChannelDescription());
+            NotificationChannel ch = new NotificationChannel(cfg.getChannelId(),
+                    cfg.getNotificationTitle(), NotificationManager.IMPORTANCE_LOW);
+            ch.setDescription(EgkConfig.NOTIFICATION_TEXT);
             ch.setShowBadge(false);
             ch.enableVibration(false);
             ch.setSound(null, null);
@@ -746,16 +746,6 @@ final class EgkController {
     }
 
     private static Notification buildNotification(Context ctx, EgkConfig cfg) {
-        String summary = "";
-        try {
-            if (cfg.getContentProvider() != null) {
-                String c = cfg.getContentProvider().content(ctx);
-                if (c != null) summary = c;
-            }
-        } catch (Throwable t) {
-            Egk.log("egk contentProvider failed", t);
-        }
-
         int piFlags = PendingIntent.FLAG_UPDATE_CURRENT;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) piFlags |= PendingIntent.FLAG_IMMUTABLE;
 
@@ -777,7 +767,7 @@ final class EgkController {
             Egk.log("egk contentIntent failed", t);
         }
 
-        // 「停止服务」按钮：发回宿主进程内动态注册的接收器，把开关关闭并持久化。
+        // 「停止保活」唯一操作：发回宿主进程内动态注册的接收器，把开关关闭并持久化。
         PendingIntent stopPi = null;
         try {
             Intent stop = new Intent(Egk.stopBroadcastAction(ctx));
@@ -797,7 +787,8 @@ final class EgkController {
         if (icon == 0) icon = android.R.drawable.ic_dialog_info;
         b.setSmallIcon(icon)
                 .setContentTitle(cfg.getNotificationTitle())
-                .setContentText(summary)
+                .setContentText(EgkConfig.NOTIFICATION_TEXT)
+                .setStyle(new Notification.BigTextStyle().bigText(EgkConfig.NOTIFICATION_TEXT))
                 .setOngoing(true)
                 .setAutoCancel(false)
                 .setOnlyAlertOnce(true)
@@ -811,9 +802,9 @@ final class EgkController {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             b.setColor(cfg.getNotificationColor());
         }
-        String label = cfg.getNotificationActionLabel();
-        if (stopPi != null && label != null && !label.isEmpty()) {
-            b.addAction(new Notification.Action.Builder(0, label, stopPi).build());
+        if (stopPi != null) {
+            b.addAction(new Notification.Action.Builder(0,
+                    EgkConfig.NOTIFICATION_ACTION_LABEL, stopPi).build());
         }
         return b.build();
     }

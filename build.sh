@@ -103,11 +103,11 @@ for t in EgkBackoffTest EgkConfigTest EgkLanAddressTest EgkDiagnosticsTest EgkSe
       "io.github.elegantgeek.egk.$t"
 done
 
-# 7) 核心源码包 + 完整工程包（单根 EGK/，含 skill 板块，明确排除 build/ 与私有文件）
+# 7) SDK 源码包 + SDK 完整工程包（单根 EGK/；skill/ 为独立子项目，不随 SDK 打包；排除 build/ 与私有文件）
 PKG=$BUILD/pkg/EGK
 rm -rf "$BUILD/pkg" "$OUT/egk-source-$VERSION_NAME.zip" "$ROOT/EGK-v$VERSION_NAME.zip"
 mkdir -p "$PKG"
-cp -a README.md NOTICE.md egk-consumer-rules.pro build.sh version.properties sdk sample tests skill libs "$PKG"/
+cp -a README.md NOTICE.md egk-consumer-rules.pro build.sh version.properties sdk sample tests libs "$PKG"/
 ( cd "$BUILD/pkg" && zip -q -r "$OUT/egk-source-$VERSION_NAME.zip" EGK )
 mkdir -p "$PKG/dist"
 cp -a "$OUT"/. "$PKG/dist"/

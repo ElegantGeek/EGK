@@ -66,7 +66,7 @@ public final class Egk {
         notifyStateChanged();
     }
 
-    /** 设置配置并绑定宿主 Application Context（注册通知「停止服务」与屏幕状态接收器）。 */
+    /** 设置配置并绑定宿主 Application Context（注册通知「停止保活」与屏幕状态接收器）。 */
     public static void init(Context context, EgkConfig config) {
         init(config);
         attachContext(context);
@@ -265,7 +265,7 @@ public final class Egk {
         EgkController.noteActivityContext(context);
     }
 
-    /** 刷新通知正文（例如端口变化后）。 */
+    /** 按固定模板刷新保活通知（项目名 服务 / 后台保活运行中 / 停止保活）。 */
     public static void refreshNotification() {
         EgkController.refreshNotification();
     }
@@ -284,7 +284,7 @@ public final class Egk {
         return EgkController.isOurNotification();
     }
 
-    /** 彻底停止（停止服务请求 + 通知 + 看门狗）；不修改宿主开关状态。 */
+    /** 彻底停止（停止保活请求 + 通知 + 看门狗）；不修改宿主开关状态。 */
     public static void shutdown(Context context) {
         EgkController.stop(context);
     }

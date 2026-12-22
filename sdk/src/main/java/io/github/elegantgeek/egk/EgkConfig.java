@@ -7,11 +7,23 @@ import android.content.Intent;
  * EGK 配置。通过 {@link Builder} 构造，必填项只有 {@link #getServiceClassName()}。
  *
  * EGK 3.x 采用纯通知驱动保活：不使用音频、WakeLock、WifiLock，避免额外耗电。
+ *
+ * 保活通知使用固定模板，接入方只能设置 {@code projectName}：
+ * 标题 {@code <项目名> 服务}、正文 {@code 后台保活运行中}、唯一操作 {@code 停止保活}。
  */
 public final class EgkConfig {
 
     /** {@link Builder#autoServiceClass()} 使用的懒解析哨兵值（运行时由 {@link EgkServiceResolver} 从宿主 Manifest 挑选）。 */
     public static final String AUTO_SERVICE_CLASS = "@auto";
+
+    /** 未显式指定项目名时的默认前缀。 */
+    public static final String DEFAULT_PROJECT_NAME = "EGK";
+    /** 固定通知标题后缀：{@code <项目名> 服务}。 */
+    public static final String NOTIFICATION_TITLE_SUFFIX = " 服务";
+    /** 固定通知正文。 */
+    public static final String NOTIFICATION_TEXT = "后台保活运行中";
+    /** 固定通知唯一操作按钮。 */
+    public static final String NOTIFICATION_ACTION_LABEL = "停止保活";
 
     /** 不显式传 FGS 类型，直接调用两参 startForeground（由宿主 Manifest 声明的类型决定）。 */
     public static final int FGS_TYPE_MANIFEST = 0;
@@ -22,7 +34,12 @@ public final class EgkConfig {
     /** 自动：内置服务使用 specialUse（旧系统退回 Manifest 声明）；宿主已有服务沿用 Manifest 声明。 */
     public static final int FGS_TYPE_AUTO = -1;
 
-    /** 通知正文文本提供者（例如当前 MCP 地址）。在主线程调用。 */
+    /**
+     * 旧版通知正文提供者。
+     *
+     * @deprecated 保活通知正文已固定为 {@link #NOTIFICATION_TEXT}，该接口仅为兼容保留，不再被调用。
+     */
+    @Deprecated
     public interface ContentProvider {
         String content(Context context);
     }
@@ -39,7 +56,7 @@ public final class EgkConfig {
         void setEnabled(boolean enabled);
     }
 
-    /** 宿主开关状态变化回调（通知栏「停止服务」被点击时会收到 false）。 */
+    /** 宿主开关状态变化回调（通知栏「停止保活」被点击时会收到 false）。 */
     public interface EnabledCallback {
         void onChanged(boolean enabled);
     }
@@ -49,13 +66,9 @@ public final class EgkConfig {
     private final String actionStop;
     private final String stopBroadcastAction;
     private final String channelId;
-    private final String channelName;
-    private final String channelDescription;
+    private final String projectName;
     private final int notificationId;
-    private final String notificationTitle;
     private final int notificationColor;
-    private final String notificationActionLabel;
-    private final ContentProvider contentProvider;
     private final IntentProvider contentIntentProvider;
     private final EnabledController enabledController;
     private final EnabledCallback enabledCallback;
@@ -76,13 +89,9 @@ public final class EgkConfig {
         this.actionStop = b.actionStop;
         this.stopBroadcastAction = b.stopBroadcastAction;
         this.channelId = b.channelId;
-        this.channelName = b.channelName;
-        this.channelDescription = b.channelDescription;
+        this.projectName = b.projectName;
         this.notificationId = b.notificationId;
-        this.notificationTitle = b.notificationTitle;
         this.notificationColor = b.notificationColor;
-        this.notificationActionLabel = b.notificationActionLabel;
-        this.contentProvider = b.contentProvider;
         this.contentIntentProvider = b.contentIntentProvider;
         this.enabledController = b.enabledController != null
                 ? b.enabledController : new InMemoryEnabledController(true);
@@ -120,31 +129,40 @@ public final class EgkConfig {
     }
 
     public String getChannelName() {
-        return channelName;
+        return getNotificationTitle();
     }
 
     public String getChannelDescription() {
-        return channelDescription;
+        return NOTIFICATION_TEXT;
+    }
+
+    /** 项目名（通知标题前缀）：普通 App 为自己的项目名；LSPosed 模式为目标 App 的项目名/显示名。 */
+    public String getProjectName() {
+        return projectName;
     }
 
     public int getNotificationId() {
         return notificationId;
     }
 
+    /** 固定通知标题：{@code <项目名> 服务}。 */
     public String getNotificationTitle() {
-        return notificationTitle;
+        return projectName + NOTIFICATION_TITLE_SUFFIX;
     }
 
     public int getNotificationColor() {
         return notificationColor;
     }
 
+    /** 固定通知唯一操作：{@link #NOTIFICATION_ACTION_LABEL}。 */
     public String getNotificationActionLabel() {
-        return notificationActionLabel;
+        return NOTIFICATION_ACTION_LABEL;
     }
 
+    /** @deprecated 固定模板不再使用动态正文，始终返回 {@code null}。 */
+    @Deprecated
     public ContentProvider getContentProvider() {
-        return contentProvider;
+        return null;
     }
 
     public IntentProvider getContentIntentProvider() {
@@ -221,7 +239,7 @@ public final class EgkConfig {
         return FGS_TYPE_SPECIAL_USE;
     }
 
-    /** 默认内存开关（初值 true，与 WPSNoteMcp 默认开启保持一致）。 */
+    /** 默认内存开关（初值 true）。 */
     public static final class InMemoryEnabledController implements EnabledController {
         private volatile boolean enabled;
 
@@ -246,13 +264,9 @@ public final class EgkConfig {
         private String actionStop = "io.github.elegantgeek.egk.action.STOP";
         private String stopBroadcastAction;
         private String channelId = "egk_service";
-        private String channelName = "后台服务";
-        private String channelDescription = "后台服务保活通知";
+        private String projectName = DEFAULT_PROJECT_NAME;
         private int notificationId = 0x5750;
-        private String notificationTitle = "后台服务";
         private int notificationColor = 0xFF313333;
-        private String notificationActionLabel = "停止服务";
-        private ContentProvider contentProvider;
         private IntentProvider contentIntentProvider;
         private EnabledController enabledController;
         private EnabledCallback enabledCallback;
@@ -303,7 +317,7 @@ public final class EgkConfig {
         }
 
         /**
-         * 通知「停止服务」按钮广播的 action。默认按宿主包名生成：
+         * 通知「停止保活」按钮广播的 action。默认按宿主包名生成：
          * {@code <packageName>.action.EGK_STOP_FROM_NOTIFICATION}（在 init(Context) 时确定）。
          */
         public Builder stopBroadcastAction(String value) {
@@ -316,13 +330,26 @@ public final class EgkConfig {
             return this;
         }
 
-        public Builder channelName(String value) {
-            this.channelName = value;
+        /**
+         * 设置项目名，用于生成固定标题 {@code <项目名> 服务}；空白值忽略。
+         * 普通 App 填自己的项目名；LSPosed 模块填目标 App 的项目名/显示名（不是模块自身名）。
+         */
+        public Builder projectName(String value) {
+            if (value != null && !value.trim().isEmpty()) {
+                this.projectName = value.trim();
+            }
             return this;
         }
 
+        /** @deprecated 通知通道名固定为 {@code <项目名> 服务}，此方法仅为兼容保留。 */
+        @Deprecated
+        public Builder channelName(String value) {
+            return this;
+        }
+
+        /** @deprecated 通知通道描述固定为 {@link #NOTIFICATION_TEXT}，此方法仅为兼容保留。 */
+        @Deprecated
         public Builder channelDescription(String value) {
-            this.channelDescription = value;
             return this;
         }
 
@@ -331,8 +358,9 @@ public final class EgkConfig {
             return this;
         }
 
+        /** @deprecated 通知标题固定为 {@code <项目名> 服务}，此方法仅为兼容保留。 */
+        @Deprecated
         public Builder notificationTitle(String value) {
-            this.notificationTitle = value;
             return this;
         }
 
@@ -341,13 +369,15 @@ public final class EgkConfig {
             return this;
         }
 
+        /** @deprecated 通知操作固定为 {@link #NOTIFICATION_ACTION_LABEL}，此方法仅为兼容保留。 */
+        @Deprecated
         public Builder notificationActionLabel(String value) {
-            this.notificationActionLabel = value;
             return this;
         }
 
+        /** @deprecated 通知正文固定为 {@link #NOTIFICATION_TEXT}，此方法仅为兼容保留。 */
+        @Deprecated
         public Builder contentProvider(ContentProvider value) {
-            this.contentProvider = value;
             return this;
         }
 

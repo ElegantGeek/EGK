@@ -3,7 +3,7 @@ package io.github.elegantgeek.egk;
 /**
  * 指数退避计时器（无锁、单线程使用）。
  *
- * 规则与原 WPSNoteMcp 保活实现一致：当前值翻倍，夹在 [baseMs, maxMs] 区间内；
+ * 通用指数退避：当前值翻倍，夹在 [baseMs, maxMs] 区间内；
  * {@link #reset()} 回到 baseMs。
  */
 public final class EgkBackoff {
