@@ -1,8 +1,8 @@
 ---
 name: egk
-description: "V3.1.2 · 把 EGK 后台保活 SDK 对接到普通 Android App 或 LSPosed 模块的开发执行手册：选模式、改代码与 Manifest、构建验证、交付 ColorOS 引导和真机测试清单，并在 EGK 版本变化时按 SRC 事实同步本 Skill；仅当用户明确要求对接/集成/升级 EGK 或同步 EGK skill 时使用；不用于其他保活方案、不修改 EGK 源码本身、不负责发版。触发词：EGK、对接 EGK、集成 EGK、EGK SDK、接保活、LSPosed 保活 SDK、同步 EGK skill。"
+description: "V3.1.3 · 把 EGK 后台保活 SDK 对接到普通 Android App 或 LSPosed 模块的开发执行手册：选模式、改代码与 Manifest、构建验证、交付 ColorOS 引导和真机测试清单，并在 EGK 版本变化时按 SRC 事实同步本 Skill；仅当用户明确要求对接/集成/升级 EGK 或同步 EGK skill 时使用；不用于其他保活方案、不修改 EGK 源码本身、不负责发版。触发词：EGK、对接 EGK、集成 EGK、EGK SDK、接保活、LSPosed 保活 SDK、同步 EGK skill。"
 metadata:
-  version: "3.1.2"
+  version: "3.1.3"
   category: "workflow"
   tags: "android, keepalive, sdk, lsposed, integration"
   owner: "ElegantGeek"
@@ -14,12 +14,12 @@ metadata:
 
 ## 键
 
-- `SRC` = 用户指定的 EGK 仓库根（含 `version.properties` 与 `dist/`）；未指定先问，不猜。
+- `SRC` = 用户指定的 EGK 仓库根（含 `version.properties` 与 `dist/`）；未指定先问，不猜。公开仓库：https://github.com/ElegantGeek/EGK （Release：https://github.com/ElegantGeek/EGK/releases ）。
 - `DST` = 目标 App 或 LSPosed 模块工程根。
 - `MODE` = `sdk`（普通 App 内嵌）/ `xposed`（LSPosed 模块复用宿主 FGS）/ `mixed`（目标 App 已内嵌 EGK 核心）。
-- `V` = `SRC/version.properties` 的 `versionName`；当前 SDK 基线 **3.1.2** / `versionCode=7`（相对 3.0.2 仅版本号变化，API 与保活机制不变）；`SRC` 版本更高时先按源码事实更新本 Skill 再执行。
+- `V` = `SRC/version.properties` 的 `versionName`；当前 SDK 基线 **3.1.3** / `versionCode=8`（相对 3.0.2 仅版本号变化，API 与保活机制不变）；`SRC` 版本更高时先按源码事实更新本 Skill 再执行。
 
-## 事实快照（3.1.2）
+## 事实快照（3.1.3）
 
 - 核心 `egk-$V.jar` 零第三方依赖；AAR 自动合并内置 Service、权限、`EGK` consumer `proguard.txt`；普通 App 用 AAR，纯 jar 需手抄权限与 `egk-consumer-rules.pro`。
 - `xposed` 层 `egk-xposed-$V.jar` 仅编译期依赖 libxposed API 102；接管 Application/Activity/Service 生命周期与 WebView `onPause()/pauseTimers()`；`onDestroy/onTimeout` 保留宿主原始实现。
