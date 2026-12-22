@@ -27,7 +27,7 @@ EGK 只有一套 SDK 内核与一套固定通知模板；普通 App 与 LSPosed 
 - `dist/egk-<版本>.aar` — 核心库 + Manifest（自动注册内置前台服务 / JobService / BootReceiver）+ consumer `proguard.txt`；
 - `dist/egk-<版本>.jar` — 核心库（纯 SDK / 嵌入 App）；
 - `dist/egk-xposed-<版本>.jar` — LSPosed / Xposed 生命周期适配层（装进模块 APK，注入目标 App 进程）；
-- `EGK-v<版本>.zip` — SDK 完整工程包（单根目录 `EGK/`，包含 SDK 源码 + 当前 `dist/` 产物，不含 `skill/`、`build/`、私有文件）。
+- `egk-v<版本>.zip` — SDK 完整工程包（单根目录 `EGK/`，包含 SDK 源码 + 当前 `dist/` 产物，不含 `skill/`、`build/`、私有文件）。
 
 ## 构建与运行
 
@@ -160,9 +160,9 @@ EgkXposed.InstallResult r = EgkXposed.installUniversal(module, classLoader);
   - `egk-3.2.0.aar`
   - `egk-3.2.0.jar`
   - `egk-xposed-3.2.0.jar`
-  - `EGK-v3.2.0.zip`
-  - `EGK-CHANGELOG-v3.2.0.md`
-  - `EGK-SHA256SUMS-v3.2.0.txt`
+  - `egk-v3.2.0.zip`
+  - `egk-changelog-v3.2.0.md`
+  - `egk-sha256sums-v3.2.0.txt`
 
 ### 3.2.0 变更
 

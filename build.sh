@@ -35,7 +35,7 @@ BUILD=$ROOT/build
 OUT=$ROOT/dist
 rm -rf "$BUILD"
 mkdir -p "$BUILD/core" "$BUILD/xposed" "$BUILD/sample" "$BUILD/test" "$BUILD/aar" "$BUILD/d8" "$OUT"
-rm -f "$OUT"/egk-* "$ROOT/EGK-v$VERSION_NAME.zip"
+rm -f "$OUT"/egk-* "$ROOT/egk-v$VERSION_NAME.zip"
 
 # 0) 注入版本
 cat > "$ROOT/sdk/src/main/java/io/github/elegantgeek/egk/EgkBuildInfo.java" <<EOF
@@ -105,12 +105,12 @@ done
 
 # 7) SDK 完整工程包（单根 EGK/，含源码与 dist/；skill/ 为独立子项目，不随 SDK 打包；排除 build/ 与私有文件）
 PKG=$BUILD/pkg/EGK
-rm -rf "$BUILD/pkg" "$ROOT/EGK-v$VERSION_NAME.zip"
+rm -rf "$BUILD/pkg" "$ROOT/egk-v$VERSION_NAME.zip"
 mkdir -p "$PKG"
 cp -a README.md NOTICE.md egk-consumer-rules.pro build.sh version.properties sdk sample tests libs "$PKG"/
 mkdir -p "$PKG/dist"
 cp -a "$OUT"/. "$PKG/dist"/
-( cd "$BUILD/pkg" && zip -q -r "$ROOT/EGK-v$VERSION_NAME.zip" EGK )
+( cd "$BUILD/pkg" && zip -q -r "$ROOT/egk-v$VERSION_NAME.zip" EGK )
 
 echo "== EGK $VERSION_NAME dist =="
-ls -l "$OUT" "$ROOT/EGK-v$VERSION_NAME.zip"
+ls -l "$OUT" "$ROOT/egk-v$VERSION_NAME.zip"
