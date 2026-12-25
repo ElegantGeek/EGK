@@ -54,18 +54,6 @@ public final class EmbeddedSample {
         }
     }
 
-    /**
-     * 纯 SDK 模式下宿主自己的 WebView 暂停入口：
-     * 保活开启时跳过 webView.onPause()/pauseTimers()，避免后台 JS 定时器与异步回调被冻结
-     * （LSPosed 模式下由 EgkXposed 自动拦截，无需调用本方法）。
-     */
-    public static void pauseWebViewIfAllowed(android.webkit.WebView webView) {
-        if (webView != null && !Egk.shouldBlockWebViewPause()) {
-            webView.onPause();
-            webView.pauseTimers();
-        }
-    }
-
     /** 打开 / 关闭保活开关。 */
     public static void setEnabled(boolean enabled) {
         Egk.setEnabled(enabled);

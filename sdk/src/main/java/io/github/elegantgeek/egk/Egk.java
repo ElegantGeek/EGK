@@ -318,18 +318,6 @@ public final class Egk {
         return EgkController.resolveServiceClassName(ctx, cfg);
     }
 
-    /**
-     * WebView 是否应保持运行（不调用 onPause / pauseTimers）。
-     *
-     * LSPosed 模式下 {@code EgkXposed} 已自动拦截 {@code WebView.onPause()} 与
-     * {@code WebView.pauseTimers()}；纯 SDK 模式没有 Hook 能力，宿主应在自己的
-     * WebView 暂停逻辑里判断本方法：返回 true 时跳过 onPause()/pauseTimers()，
-     * 避免退后台/息屏后 JS 定时器与异步回调被冻结。
-     */
-    public static boolean shouldBlockWebViewPause() {
-        return isEnabled();
-    }
-
     /** ColorOS 优先的 3 步系统设置引导：电池后台行为、自启动、最近任务加锁。 */
     public static List<EgkPowerGuide.Step> powerGuideSteps() {
         return EgkPowerGuide.steps();

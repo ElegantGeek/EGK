@@ -8,7 +8,6 @@ import android.content.Context;
 import android.content.ContextWrapper;
 import android.content.Intent;
 import android.util.Log;
-import android.webkit.WebView;
 
 import java.lang.reflect.Method;
 
@@ -26,8 +25,6 @@ import io.github.libxposed.api.XposedModule;
  *   <li>{@code Instrumentation.callActivityOnResume}（通用，无需知道 Activity 类名）或指定 Activity {@code onResume}：
  *       宿主回到前台时按开关拉起/关闭保活；</li>
  *   <li>被接管的 ForegroundService：{@code onStartCommand / onDestroy / onTimeout} 路由到 SDK；</li>
- *   <li>{@code WebView.onPause()} / {@code WebView.pauseTimers()}：
- *       保活开启时拦截，避免退后台/息屏后 JS 定时器与异步回调队列被冻结。</li>
  * </ul>
  *
  * 两种安装方式：
@@ -47,21 +44,8 @@ public final class EgkXposed {
     private static final String TAG = "EgkXposed";
     /** Hook 标识前缀（EGK）。 */
     private static final String ID = "egk.";
-    private static volatile boolean sWebViewPauseLogged;
-    private static volatile boolean sWebViewTimersLogged;
 
     private EgkXposed() {
-    }
-
-    /** 安装选项。 */
-    public static final class Options {
-        /** 是否拦截 WebView.onPause() / pauseTimers()（默认 true，避免后台冻结 JS 定时器与回调）。 */
-        public boolean blockWebViewPause = true;
-
-        public Options blockWebViewPause(boolean value) {
-            this.blockWebViewPause = value;
-            return this;
-        }
     }
 
     /** 各 Hook 安装结果，便于宿主日志/自检。 */
@@ -73,8 +57,6 @@ public final class EgkXposed {
         public boolean serviceStartHooked;
         public boolean serviceDestroyHooked;
         public boolean serviceTimeoutHooked;
-        public boolean webViewPauseHooked;
-        public boolean webViewPauseTimersHooked;
         /** 自动解析到的宿主 FGS 类名（{@code autoServiceClass()} 模式）。 */
         public volatile String resolvedServiceClass;
         volatile boolean serviceHooksInstalled;
@@ -88,28 +70,18 @@ public final class EgkXposed {
             if (serviceStartHooked) n++;
             if (serviceDestroyHooked) n++;
             if (serviceTimeoutHooked) n++;
-            if (webViewPauseHooked) n++;
-            if (webViewPauseTimersHooked) n++;
             return n;
         }
     }
 
     // ───────────────────────── 公开入口 ─────────────────────────
 
-    /** 指定类名安装（默认开启 WebView 保活拦截）。 */
+    /** 指定类名安装。 */
     public static InstallResult install(XposedModule module, ClassLoader classLoader,
                                         String applicationClassName, String activityClassName,
                                         String serviceClassName) {
-        return install(module, classLoader, applicationClassName, activityClassName,
-                serviceClassName, new Options());
-    }
-
-    public static InstallResult install(XposedModule module, ClassLoader classLoader,
-                                        String applicationClassName, String activityClassName,
-                                        String serviceClassName, Options options) {
         InstallResult result = new InstallResult();
         if (module == null || classLoader == null) return result;
-        if (options == null) options = new Options();
 
         if (serviceClassName == null || serviceClassName.trim().isEmpty()) {
             try {
@@ -132,23 +104,14 @@ public final class EgkXposed {
         if (serviceClassName != null && !serviceClassName.trim().isEmpty()) {
             installServiceHooks(module, classLoader, serviceClassName, result);
         }
-        if (options.blockWebViewPause) {
-            installWebViewHooks(module, result);
-        }
         log("installed hooks=" + result.count() + " service=" + serviceClassName);
         return result;
     }
 
-    /** 通用零配置安装：Base Application + Instrumentation + WebView，服务类名在拿到 Context 后自动解析。 */
+    /** 通用零配置安装：Base Application + Instrumentation，服务类名在拿到 Context 后自动解析。 */
     public static InstallResult installUniversal(XposedModule module, ClassLoader classLoader) {
-        return installUniversal(module, classLoader, new Options());
-    }
-
-    public static InstallResult installUniversal(XposedModule module, ClassLoader classLoader,
-                                                 Options options) {
         InstallResult result = new InstallResult();
         if (module == null || classLoader == null) return result;
-        if (options == null) options = new Options();
 
         installBaseApplicationHook(module, classLoader, result);
         installInstrumentationResumeHook(module, classLoader, result);
@@ -160,9 +123,6 @@ public final class EgkXposed {
             }
         } catch (Throwable t) {
             log("universal pre-hook service skipped: " + t);
-        }
-        if (options.blockWebViewPause) {
-            installWebViewHooks(module, result);
         }
         log("installed universal hooks=" + result.count());
         return result;
@@ -308,57 +268,6 @@ public final class EgkXposed {
             log("hooked Instrumentation.callActivityOnResume (universal)");
         } catch (Throwable t) {
             log("hook Instrumentation.callActivityOnResume failed: " + t);
-        }
-    }
-
-    // ───────────────────────── WebView 后台保活 ─────────────────────────
-
-    /**
-     * 保活开启时拦截 WebView.onPause() 与 WebView.pauseTimers()。
-     * WPS 笔记退后台/息屏时会暂停 WebView 与 JS 定时器，依赖 WebView 回调的异步任务会一直悬空；
-     * 拦截后保持 JS 定时器与回调队列运转，保活关闭时原样放行。
-     */
-    private static void installWebViewHooks(XposedModule module, InstallResult result) {
-        try {
-            Method onPause = WebView.class.getDeclaredMethod("onPause");
-            module.hook(onPause)
-                    .setId(ID + "webViewOnPause")
-                    .setExceptionMode(XposedInterface.ExceptionMode.PROTECTIVE)
-                    .intercept(chain -> {
-                        if (Egk.isEnabled()) {
-                            if (!sWebViewPauseLogged) {
-                                sWebViewPauseLogged = true;
-                                log("blocked WebView.onPause (EGK keepalive)");
-                            }
-                            return null;
-                        }
-                        return chain.proceed();
-                    });
-            result.webViewPauseHooked = true;
-            log("hooked WebView.onPause (background keepalive)");
-        } catch (Throwable t) {
-            log("hook WebView.onPause failed: " + t);
-        }
-
-        try {
-            Method pauseTimers = WebView.class.getDeclaredMethod("pauseTimers");
-            module.hook(pauseTimers)
-                    .setId(ID + "webViewPauseTimers")
-                    .setExceptionMode(XposedInterface.ExceptionMode.PROTECTIVE)
-                    .intercept(chain -> {
-                        if (Egk.isEnabled()) {
-                            if (!sWebViewTimersLogged) {
-                                sWebViewTimersLogged = true;
-                                log("blocked WebView.pauseTimers (EGK keepalive)");
-                            }
-                            return null;
-                        }
-                        return chain.proceed();
-                    });
-            result.webViewPauseTimersHooked = true;
-            log("hooked WebView.pauseTimers (background keepalive)");
-        } catch (Throwable t) {
-            log("hook WebView.pauseTimers failed: " + t);
         }
     }
 

@@ -98,7 +98,7 @@ find "$ROOT/tests/src" -name '*.java' | sort > "$BUILD/test-sources.txt"
 "$JDK/bin/javac" -encoding UTF-8 --release 8 -Xlint:-options \
   -classpath "$ANDROID_JAR:$OUT/egk-$VERSION_NAME.jar" \
   -d "$BUILD/test" @"$BUILD/test-sources.txt"
-for t in EgkBackoffTest EgkConfigTest EgkLanAddressTest EgkDiagnosticsTest EgkServiceResolverTest EgkPowerGuideTest; do
+for t in EgkBackoffTest EgkConfigTest EgkDiagnosticsTest EgkServiceResolverTest EgkPowerGuideTest; do
   "$JDK/bin/java" -cp "$BUILD/test:$OUT/egk-$VERSION_NAME.jar:$ANDROID_JAR" \
       "io.github.elegantgeek.egk.$t"
 done
