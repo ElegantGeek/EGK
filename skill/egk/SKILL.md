@@ -1,8 +1,8 @@
 ---
 name: egk
-description: "V4.0.0 · 把 EGK 后台保活 SDK（含可选子项目 EGK WebView）对接到普通 Android App 或 LSPosed 模块的开发执行手册：选模式、改代码与 Manifest、构建验证、交付 ColorOS 引导和真机测试清单；仅当用户明确要求对接/集成/升级 EGK 或 EGK WebView 时使用；不用于其他保活方案、不修改 EGK 源码或本 Skill、不负责发版。触发词：EGK、对接 EGK、集成 EGK、EGK SDK、接保活、LSPosed 保活 SDK、EGK WebView、WebView 防冻结。"
+description: "V4.0.1 · 把 EGK 后台保活 SDK（含可选子项目 EGK WebView）对接到普通 Android App 或 LSPosed 模块的开发执行手册：选模式、改代码与 Manifest、构建验证、交付 ColorOS 引导和真机测试清单；仅当用户明确要求对接/集成/升级 EGK 或 EGK WebView 时使用；不用于其他保活方案、不修改 EGK 源码或本 Skill、不负责发版。触发词：EGK、对接 EGK、集成 EGK、EGK SDK、接保活、LSPosed 保活 SDK、EGK WebView、WebView 防冻结。"
 metadata:
-  version: "4.0.0"
+  version: "4.0.1"
   category: "workflow"
   tags: "android, keepalive, sdk, lsposed, webview, integration"
   owner: "ElegantGeek"
@@ -24,6 +24,7 @@ metadata:
 
 ## 事实快照（4.0.0 + EGK WebView 1.0.0）
 
+- EGK 是独立通用 SDK 项目（独立版本与发布，无自身 `applicationId`）；接入后只是编进宿主 App 的库，使用宿主包名与宿主进程运行，保活对象是宿主 App 本身，不是额外启动独立 App 或独立进程，不绑定任何具体项目。
 - 只有一套 SDK 内核与一套固定通知模板（`TPL`），普通 App / LSPosed 只是接入方式不同；WebView 防冻结已从核心拆出（`Egk.shouldBlockWebViewPause()` 与 `EgkXposed` 的 WebView Hook 已移除）为可选子项目 EGK WebView，EGK 主体不引用、不依赖、不随包发布。
 - 核心 `egk-$V.jar` 零第三方依赖（minSdk 26，Java 8）；AAR 自动合并内置 `EgkKeepAliveService`/`EgkWatchdogJobService`/`EgkBootReceiver`、权限与 EGK consumer `proguard.txt`；普通 App 用 AAR，纯 jar 需手抄权限与 `egk-consumer-rules.pro`。
 - `xposed` 层 `egk-xposed-$V.jar` 仅编译期依赖 libxposed API 102；接管 Application/Activity/Service 生命周期（`onDestroy/onTimeout` 保留宿主原始实现），不含 WebView Hook；它只负责注入目标 App 进程。
