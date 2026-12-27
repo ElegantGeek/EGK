@@ -14,7 +14,12 @@ public class EgkPowerGuideTest {
                 throw new AssertionError("path missing arrow " + i);
         }
         if (!steps.get(0).path.contains("完全允许后台行为")) throw new AssertionError("ColorOS battery path");
+        if (!steps.get(0).description.contains("所有系统")
+                || !steps.get(0).description.contains("EGK 失效"))
+            throw new AssertionError("battery guide must be all-system prerequisite");
+        if (!steps.get(1).description.contains("所有系统")) throw new AssertionError("autostart all-system");
         if (!steps.get(2).path.contains("加锁")) throw new AssertionError("recents lock path");
+        if (!steps.get(2).description.contains("所有系统")) throw new AssertionError("recents all-system");
         System.out.println("EgkPowerGuideTest OK");
     }
 }

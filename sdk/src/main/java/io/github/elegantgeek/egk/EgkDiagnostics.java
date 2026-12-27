@@ -40,7 +40,7 @@ public final class EgkDiagnostics {
         this.screenInteractive = screenInteractive;
     }
 
-    /** 是否已申请忽略电池优化（帮助排查 ColorOS 等系统后台限制，不是保活必需条件）。 */
+    /** 是否已申请忽略电池优化（帮助排查各系统后台限制，不是保活必需条件）。 */
     public static boolean isIgnoringBatteryOptimizations(Context ctx) {
         if (ctx == null) return false;
         try {

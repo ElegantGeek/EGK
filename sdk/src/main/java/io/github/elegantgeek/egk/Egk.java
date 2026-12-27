@@ -318,7 +318,7 @@ public final class Egk {
         return EgkController.resolveServiceClassName(ctx, cfg);
     }
 
-    /** ColorOS 优先的 3 步系统设置引导：电池后台行为、自启动、最近任务加锁。 */
+    /** 所有系统通用的 3 步系统设置引导（ColorOS 优先跳转）：电池后台行为、自启动、最近任务加锁。 */
     public static List<EgkPowerGuide.Step> powerGuideSteps() {
         return EgkPowerGuide.steps();
     }

@@ -8,14 +8,15 @@ EGK 只有一套 SDK 内核与一套固定通知模板；普通 App 与 LSPosed 
 - **普通 App（AAR / 纯 SDK）**：引入 `egk-<版本>.aar`，在 `Application.onCreate` 初始化即可使用内置 `EgkKeepAliveService`，零 Hook。
 - **LSPosed 模块**：引入核心 jar + `egk-xposed-<版本>.jar`；模块只负责把 Hook 安装进目标 App 进程，EGK 初始化、通知与保活都在目标 App 主进程内由目标 App 已有前台服务运行，**不是 LSPosed 模块 APK / 模块进程自己运行保活**。
 - **固定通知模板**：标题 `<项目名> 服务`、正文 `后台保活运行中`、展开后唯一操作 `停止保活`；不提供自定义标题 / 正文 / 按钮 / 额外操作。普通 App 的 `.projectName(...)` 填自己的项目名；LSPosed 模式必须填**目标 App 的项目名/显示名**，不填模块自身名。
-- **纯通知驱动保活**：前台服务常驻通知 + 屏幕感知通知补发 + 服务被清理后退避重启 + AlarmManager / JobScheduler / 开机看门狗 + ColorOS 优先的三步系统设置引导。
+- **纯通知驱动保活**：前台服务常驻通知 + 屏幕感知通知补发 + 服务被清理后退避重启 + AlarmManager / JobScheduler / 开机看门狗 + 全系统三步系统设置引导（ColorOS 优先跳转）。
+- **全系统配置前置**：无论 ColorOS、MIUI/HyperOS、OriginOS、One UI 或其他 Android 系统，接入后都必须先按 `EgkPowerGuide` 完成系统白名单配置，再验证保活；未完成前出现后台冻结或请求超时不能判定为 EGK 失效。
 - **零音频 / 零 WakeLock / 零 WifiLock**：3.0 起彻底移除音频保活、WakeLock、WifiLock，避免持续占用音频通路与阻止 CPU 休眠，无 root / 无障碍依赖。
 - **通用化核心**：`io.github.elegantgeek.egk`（Android Java 8 字节码，minSdk 26，零第三方依赖）；`io.github.elegantgeek.egk.xposed.EgkXposed` 仅编译期依赖 libxposed API 102。
 
 ## 技术栈 / 目录
 
 - **技术栈**：Java 8 字节码、Android SDK（minSdk 26）；构建使用 JDK 17、`android-33` 的 `android.jar`、build-tools 36.0.0 D8；Xposed 适配层编译期依赖 libxposed API 102，不随核心库分发。
-- `sdk/src/main/java/io/github/elegantgeek/egk/` — 保活核心、配置、通知、看门狗、ColorOS 引导；
+- `sdk/src/main/java/io/github/elegantgeek/egk/` — 保活核心、配置、通知、看门狗、全系统系统设置引导；
 - `sdk/src/xposed/java/io/github/elegantgeek/egk/xposed/` — LSPosed 生命周期适配；
 - `sample/` — 纯 SDK 与 LSPosed 通用接入示例（仅示例，不参与 SDK 打包）；
 - `tests/src/` — 纯 JVM 单测；
@@ -84,6 +85,8 @@ Egk.openPowerGuideStep(activity, EgkPowerGuide.STEP_AUTO_START); // 自启动（
 // STEP_RECENT_LOCK 无系统跳转入口，直接展示文字路径
 ```
 
+> **所有系统都必须先完成这三步再验证保活**：允许后台运行 / 关闭省电优化（电池优化设为不优化）、允许自启动、最近任务加锁；ColorOS 还要检查应用速冻 / 睡眠待机限制。未走完系统白名单配置前，后台被冻结或请求超时不能判定为 EGK 失效。
+
 完整示例见 `sample/EmbeddedSample.java`。
 
 ### LSPosed 模式
@@ -105,6 +108,7 @@ EgkXposed.InstallResult r = EgkXposed.installUniversal(module, classLoader);
 
 - `autoServiceClass()` 通过 `EgkServiceResolver` 读取宿主 Manifest：内置服务 > specialUse > dataSync > 其他 FGS > 普通 Service，并排除 `:remote` 等非主进程 Service 与看门狗 JobService。
 - `EgkXposed` 负责 Hook `Application.attachBaseContext` / `Instrumentation.callActivityOnResume` / 服务 `onStartCommand`、`onDestroy`、`onTimeout`；模块作者不用自己写保活 Hook。
+- **系统白名单前置**：LSPosed 模式与普通 App 一样，也必须先让用户按 `EgkPowerGuide` 完成目标 App 的三步系统设置（所有系统，不只 ColorOS）；模块应在管理页或说明中展示这三步并确认配置后再验证保活。
 - 示例见 `sample/EmbeddedSample.java`、`sample/UniversalEgkSample.java`。
 
 ### 保活机制
@@ -115,7 +119,7 @@ EgkXposed.InstallResult r = EgkXposed.installUniversal(module, classLoader);
 2. **屏幕感知通知监控**：亮屏每 2 秒（可配）用 `getActiveNotifications()` 检查，通知被划掉立即重发；熄屏暂停轮询、不持有 WakeLock，收到 `ACTION_SCREEN_ON` 立刻补查；通知总开关或通道关闭时按 `2s → 4s → … → 60s` 退避。
 3. **服务被清理后重启**：`onDestroy` 时开关仍开启则按 `800ms → 1.6s → … → 60s`、最多 5 次重新拉起；显式 `stop()` / `ACTION_STOP` 置停止标记，不会被 `onDestroy` 自动复活。
 4. **看门狗兜底**：AlarmManager 15 分钟心跳 + JobScheduler 持久周期任务（仅内置服务）+ `BOOT_COMPLETED` / `MY_PACKAGE_REPLACED` 恢复；`onTaskRemoved` 时重新布防。
-5. **ColorOS 优先的系统设置引导**：`EgkPowerGuide` 提供三步——完全允许后台行为、允许自启动、最近任务加锁。
+5. **全系统系统设置引导（ColorOS 优先跳转）**：`EgkPowerGuide` 提供三步——允许后台运行 / 关闭省电优化、允许自启动、最近任务加锁；所有系统接入后都必须先完成这三步再验证保活。
 
 ### 配置项（EgkConfig.Builder）
 
@@ -146,7 +150,7 @@ EgkXposed.InstallResult r = EgkXposed.installUniversal(module, classLoader);
 ### 使用注意
 
 - `specialUse` 需要 Android 14+ 支持；旧系统自动退回两参 `startForeground`，不影响运行。
-- ColorOS 上建议宿主把 `EgkPowerGuide` 三步展示给用户；系统白名单比任何代码保活都更稳定。
+- **所有系统**接入后都必须先让用户完成 `EgkPowerGuide` 三步系统白名单（允许后台运行、允许自启动、最近任务锁定）；未完成前出现后台被冻结或请求超时不能判定 EGK 失效。系统白名单比任何代码保活都更稳定。
 - 通知权限被关闭时不会无限重发，而是指数退避。
 - 多进程宿主只在主进程 `init` / 安装 Hook。
 - AAR 已内置 consumer `proguard.txt`；直接使用核心 jar 时请手动引用 `egk-consumer-rules.pro`。
@@ -155,16 +159,22 @@ EgkXposed.InstallResult r = EgkXposed.installUniversal(module, classLoader);
 
 ## 版本与发布
 
-- 当前版本：**4.0.0**（`versionCode=10`）
+- 当前版本：**4.0.1**（`versionCode=11`）
 - 源码仓库：https://github.com/ElegantGeek/EGK （main）
-- GitHub Releases：https://github.com/ElegantGeek/EGK/releases/tag/v4.0.0
+- GitHub Releases：https://github.com/ElegantGeek/EGK/releases/tag/v4.0.1
 - 本版 SDK 资产：
-  - `egk-4.0.0.aar`
-  - `egk-4.0.0.jar`
-  - `egk-xposed-4.0.0.jar`
-  - `egk-v4.0.0.zip`
-  - `egk-changelog-v4.0.0.md`
-  - `egk-sha256sums-v4.0.0.txt`
+  - `egk-4.0.1.aar`
+  - `egk-4.0.1.jar`
+  - `egk-xposed-4.0.1.jar`
+  - `egk-v4.0.1.zip`
+  - `egk-changelog-v4.0.1.md`
+  - `egk-sha256sums-v4.0.1.txt`
+
+### 4.0.1 变更
+
+- `EgkPowerGuide` 改为全系统通用表述，三步引导适用于所有 Android 系统；ColorOS 仍优先跳转，其他系统回落应用详情与通用文字路径；
+- 文档明确系统白名单配置是所有系统、所有接入模式的保活验证前置，必须先完成再测试/判定失败；
+- 无 API 或保活行为破坏性变更。
 
 ### 4.0.0 变更（破坏性）
 

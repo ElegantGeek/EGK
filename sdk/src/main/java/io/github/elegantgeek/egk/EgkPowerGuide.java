@@ -12,10 +12,10 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * ColorOS 优先的系统设置引导：电池后台行为、自启动、最近任务加锁。
+ * 所有 Android 系统的系统设置引导：电池后台行为、自启动、最近任务加锁。
  *
- * 第三方 ROM 改过设置路径，所以每步同时给出 ColorOS 文字路径；能跳转就跳转，
- * 失败时回落到应用详情页，由宿主把路径展示给用户。
+ * 系统白名单配置是所有系统的保活验证前置步骤，不是可选步骤；未完成前后台被冻结或请求超时
+ * 不能判定为 EGK 失效。ColorOS 优先尝试跳转，其他系统回落应用详情并展示通用文字路径。
  */
 public final class EgkPowerGuide {
     public static final int STEP_BATTERY = 0;
@@ -40,22 +40,26 @@ public final class EgkPowerGuide {
         }
     }
 
-    /** 固定三步；不依赖 Context，方便设置页直接渲染。 */
+    /** 固定三步（适用所有系统）；不依赖 Context，方便设置页直接渲染。 */
     public static List<Step> steps() {
         List<Step> list = new ArrayList<Step>();
         list.add(new Step("battery",
                 "允许后台运行 / 关闭省电优化",
-                "设置 → 电池 → 省电设置 → 应用耗电管理 → 本应用 → 完全允许后台行为",
-                "ColorOS 已把「允许后台行为」和「省电优化」合并；部分 14/15 版本路径为"
-                        + " 设置 → 电池 → 应用电池管理 → 允许后台活动。"));
+                "系统设置 → 电池 / 应用耗电管理 → 本应用 → 允许后台运行 / 不限制耗电"
+                        + "（ColorOS：设置 → 电池 → 省电设置 → 应用耗电管理 → 本应用 → 完全允许后台行为）",
+                "所有系统必须先完成本项：允许后台运行、电池优化设为不优化，并关闭省电/睡眠待机限制。"
+                        + "入口名称因厂商而异，可在设置搜索「电池优化 / 后台运行」；"
+                        + "未配置系统白名单前后台被冻结或请求超时，不代表 EGK 失效。"));
         list.add(new Step("autostart",
                 "允许自启动",
-                "手机管家 → 自启动管理 → 本应用 → 允许自启动",
-                "部分版本在 设置 → 应用 → 自启动；打开后 ColorOS 的应用速冻通常也会失效。"));
+                "系统设置 / 手机管家 → 自启动管理 → 本应用 → 允许自启动"
+                        + "（ColorOS：手机管家 → 自启动管理）",
+                "所有系统都必须允许自启动 / 后台启动；部分系统入口在 设置 → 应用 → 自启动，"
+                        + "打开后 ColorOS 的应用速冻通常也会失效。"));
         list.add(new Step("recents",
                 "最近任务加锁",
-                "多任务界面 → 下拉本应用卡片 → 加锁",
-                "锁定后不会被最近任务的一键清理带走。"));
+                "多任务 / 最近任务界面 → 下拉或长按本应用卡片 → 锁定 / 加锁",
+                "所有系统都建议锁定最近任务卡片，防止被一键清理带走。"));
         return Collections.unmodifiableList(list);
     }
 
@@ -78,7 +82,7 @@ public final class EgkPowerGuide {
         return openAppDetails(context);
     }
 
-    /** 优先尝试 ColorOS / OPPO 自启动管理页；失败回落到应用详情。 */
+    /** 优先尝试 ColorOS / OPPO 自启动管理页；其他系统或失败时回落应用详情。 */
     public static boolean openAutoStartSettings(Context context) {
         if (context == null) return false;
         String[][] candidates = {
