@@ -20,7 +20,7 @@ EGK 只有一套 SDK 内核与一套固定通知模板；普通 App 与 LSPosed 
 - `sdk/src/xposed/java/io/github/elegantgeek/egk/xposed/` — LSPosed 生命周期适配；
 - `sample/` — 纯 SDK 与 LSPosed 通用接入示例（仅示例，不参与 SDK 打包）；
 - `tests/src/` — 纯 JVM 单测；
-- `skill/egk/` — 仓库内独立维护的对接 Skill 子项目，不随 SDK 版本与 SDK 产物发布；
+- `skill/egk/` — 仓库内独立维护的对接 Skill 子项目，独立版本；每次 SDK GitHub Release 附带当前 Skill 文件 `egk-skill-<skill版本>.md` 供查看（不写入 SDK 产物与完整工程包）；
 - `egk-webview/` — 可选独立子项目 **EGK WebView**（WebView 防冻结扩展，独立构建与发版，不参与根构建与完整包）；
 - `dist/` — 构建产物；`build.sh` — 一键构建、D8 校验、单测与打包。
 
@@ -31,7 +31,8 @@ EGK 只有一套 SDK 内核与一套固定通知模板；普通 App 与 LSPosed 
 - `dist/egk-<版本>.aar` — 核心库 + Manifest（自动注册内置前台服务 / JobService / BootReceiver）+ consumer `proguard.txt`；
 - `dist/egk-<版本>.jar` — 核心库（纯 SDK / 嵌入 App）；
 - `dist/egk-xposed-<版本>.jar` — LSPosed / Xposed 生命周期适配层（装进模块 APK，注入目标 App 进程）；
-- `egk-v<版本>.zip` — SDK 完整工程包（单根目录 `EGK/`，包含 SDK 源码 + 当前 `dist/` 产物，不含 `skill/`、`build/`、私有文件）。
+- `egk-v<版本>.zip` — SDK 完整工程包（单根目录 `EGK/`，包含 SDK 源码 + 当前 `dist/` 产物，不含 `skill/`、`build/`、私有文件）；
+- `egk-skill-<skill版本>.md` — 当前对接 Skill 文件（独立版本，随 SDK Release 附带供查看，不写入完整工程包）。
 
 ## 构建与运行
 
