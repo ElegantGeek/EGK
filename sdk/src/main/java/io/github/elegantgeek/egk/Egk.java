@@ -15,13 +15,10 @@ import java.util.concurrent.CopyOnWriteArrayList;
 /**
  * EGK（Elegant Geek Keep）统一门面：纯通知驱动的通用 Android 后台保活 SDK。
  *
- * 两种接入方式：
- * 1) 纯 SDK / 零 Hook（普通 App）：{@code new EgkConfig.Builder().useBuiltInService()...}
- *    + {@link #init(Context, EgkConfig)}，宿主只调 {@link #setEnabled(boolean)} / {@link #onForegroundActivity}；
- * 2) LSPosed（libxposed API 102）：配置宿主已有前台服务类名或 autoServiceClass()，再用
- *    {@code io.github.elegantgeek.egk.xposed.EgkXposed} 接生命周期 Hook。
+ * 纯 SDK / 零 Hook 接入：{@code new EgkConfig.Builder().useBuiltInService()...}
+ * + {@link #init(Context, EgkConfig)}，宿主只调 {@link #setEnabled(boolean)} / {@link #onForegroundActivity}。
  *
- * EGK 3.x 默认不使用音频、WakeLock、WifiLock；靠前台服务常驻通知 + 通知补发 + 重启看门狗保活。
+ * EGK 默认不使用音频、WakeLock、WifiLock；靠前台服务常驻通知 + 通知补发 + 重启看门狗保活。
  */
 public final class Egk {
     /** 当前 EGK 版本号（构建时由 version.properties 注入）。 */
@@ -308,7 +305,7 @@ public final class Egk {
     }
 
     /**
-     * 解析实际接管的前台服务类名（供 LSPosed 适配层在拿到 Context 后安装服务 Hook）。
+     * 解析实际使用的前台服务类名（高级服务接管入口）。
      * 显式配置直接返回；{@code autoServiceClass()} 时自动从宿主 Manifest 挑选并缓存。
      */
     public static String resolveServiceClassName(Context context) {
@@ -393,11 +390,11 @@ public final class Egk {
     }
 
     /**
-     * Xposed 模式：Android 15+ 前台服务超时回调。主动 stopSelf；onDestroy Hook 会跳过立即重启，
+     * 服务接管入口（高级适配器）：Android 15+ 前台服务超时回调。主动 stopSelf；
      * 交由看门狗 / 下次回前台恢复，避免配额耗尽后的紧循环。
      */
     public static void handleServiceTimeout(Service service) {
-        log("egk Xposed onTimeout intercepted -> stopSelf for auto-restart");
+        log("egk onTimeout intercepted -> stopSelf for auto-restart");
         EgkController.onTimeout(service, 0, 0);
     }
 

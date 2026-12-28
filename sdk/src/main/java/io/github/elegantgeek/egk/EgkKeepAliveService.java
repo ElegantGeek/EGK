@@ -20,9 +20,6 @@ import android.os.IBinder;
  * &lt;uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" /&gt;
  * </pre>
  * 本类由 SDK 的 AAR Manifest 自动注册（exported=false, foregroundServiceType=specialUse|dataSync）。
- *
- * 说明：LSPosed 模块模式下目标 App 的 Manifest 不会合并模块的 Service，仍需复用目标
- * 已声明的 FGS 组件（serviceClassName(...) + EgkXposed）。
  */
 public final class EgkKeepAliveService extends Service {
 

@@ -14,7 +14,7 @@ import android.os.SystemClock;
  * EGK 进程外看门狗：即使宿主进程被系统回收 / 用户一键清理，也能把保活重新拉起来。
  *
  * <ul>
- *   <li><b>AlarmManager 心跳</b>（SDK / LSPosed 双模式通用）：用
+ *   <li><b>AlarmManager 心跳</b>：用
  *       {@link PendingIntent#getForegroundService} 指向保活前台服务，闹钟到点时由系统直接拉起
  *       FGS 并隐式创建进程；优先 {@code setExactAndAllowWhileIdle}（有精确闹钟权限时），
  *       否则回退 {@code setAndAllowWhileIdle}（Doze 下也可触发）。</li>

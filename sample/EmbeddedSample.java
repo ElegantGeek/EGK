@@ -8,7 +8,7 @@ import io.github.elegantgeek.egk.Egk;
 import io.github.elegantgeek.egk.EgkConfig;
 
 /**
- * 纯 SDK（零 Hook）接入示例：普通 Android App 集成 AAR 即可使用，不需要 Root / LSPosed。
+ * 纯 SDK（零 Hook）接入示例：普通 Android App 集成 AAR 即可使用，不需要 Root 或额外框架。
  *
  * 宿主 Manifest 需自行申请（AAR 已自动合并以下声明，仅用 jar 时需手动加）：
  *   FOREGROUND_SERVICE、FOREGROUND_SERVICE_DATA_SYNC、FOREGROUND_SERVICE_SPECIAL_USE、

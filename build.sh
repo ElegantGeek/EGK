@@ -7,7 +7,6 @@ ANDROID_HOME=${ANDROID_HOME:-/home/user/android-sdk}
 ANDROID_JAR=${ANDROID_JAR:-$ANDROID_HOME/platforms/android-33/android.jar}
 BT=${BUILD_TOOLS:-$ANDROID_HOME/build-tools/36.0.0}
 D8_JAR=${D8_JAR:-$BT/lib/d8.jar}
-LIBXPOSED_JAR=${LIBXPOSED_JAR:-$ROOT/libs/libxposed-api-102.jar}
 
 pick_jdk() {
   local c v
@@ -23,7 +22,6 @@ pick_jdk() {
 }
 JDK=$(pick_jdk) || { echo "FAIL: 需要 JDK 17+" >&2; exit 1; }
 [[ -f "$ANDROID_JAR" ]] || { echo "FAIL: missing $ANDROID_JAR" >&2; exit 1; }
-[[ -f "$LIBXPOSED_JAR" ]] || { echo "FAIL: missing $LIBXPOSED_JAR" >&2; exit 1; }
 
 ver() { sed -n "s/^$1=//p" "$ROOT/version.properties" | tr -d '\r'; }
 VERSION_NAME=$(ver versionName)
@@ -34,7 +32,7 @@ VERSION_CODE=$(ver versionCode)
 BUILD=$ROOT/build
 OUT=$ROOT/dist
 rm -rf "$BUILD"
-mkdir -p "$BUILD/core" "$BUILD/xposed" "$BUILD/sample" "$BUILD/test" "$BUILD/aar" "$BUILD/d8" "$OUT"
+mkdir -p "$BUILD/core" "$BUILD/sample" "$BUILD/test" "$BUILD/aar" "$BUILD/d8" "$OUT"
 rm -f "$OUT"/egk-* "$ROOT/egk-v$VERSION_NAME.zip"
 
 # 0) 注入版本
@@ -58,42 +56,35 @@ Implementation-Version: $VERSION_NAME
 Build-Number: $VERSION_CODE
 EOF
 
-# 1) 核心库（不依赖 libxposed）
+# 1) 核心库（纯 SDK）
 find "$ROOT/sdk/src/main/java" -name '*.java' | sort > "$BUILD/core-sources.txt"
 "$JDK/bin/javac" -encoding UTF-8 --release 8 -Xlint:-options \
   -classpath "$ANDROID_JAR" \
   -d "$BUILD/core" @"$BUILD/core-sources.txt"
 "$JDK/bin/jar" cfm "$OUT/egk-$VERSION_NAME.jar" "$BUILD/MANIFEST.MF" -C "$BUILD/core" .
 
-# 2) Xposed 适配层（编译期依赖 libxposed API 102，不打进核心 jar）
-find "$ROOT/sdk/src/xposed/java" -name '*.java' | sort > "$BUILD/xposed-sources.txt"
-"$JDK/bin/javac" -encoding UTF-8 --release 8 -Xlint:-options \
-  -classpath "$ANDROID_JAR:$LIBXPOSED_JAR:$BUILD/core" \
-  -d "$BUILD/xposed" @"$BUILD/xposed-sources.txt"
-"$JDK/bin/jar" cfm "$OUT/egk-xposed-$VERSION_NAME.jar" "$BUILD/MANIFEST.MF" -C "$BUILD/xposed" .
-
-# 3) AAR（核心库 + AndroidManifest + consumer proguard.txt：内置 EgkKeepAliveService 声明）
+# 2) AAR（核心库 + AndroidManifest + consumer proguard.txt：内置 EgkKeepAliveService 声明）
 cp "$ROOT/sdk/src/main/AndroidManifest.xml" "$BUILD/aar/AndroidManifest.xml"
 cp "$OUT/egk-$VERSION_NAME.jar" "$BUILD/aar/classes.jar"
 cp "$ROOT/egk-consumer-rules.pro" "$BUILD/aar/proguard.txt"
 ( cd "$BUILD/aar" && "$JDK/bin/jar" cf "$OUT/egk-$VERSION_NAME.aar" \
     AndroidManifest.xml classes.jar proguard.txt )
 
-# 4) D8 校验（min-api 26），确保宿主 D8/R8 可直接消费核心库与 Xposed 适配层
+# 3) D8 校验（min-api 26），确保宿主 D8/R8 可直接消费核心库
 if [[ -f "$D8_JAR" ]]; then
   "$JDK/bin/java" -cp "$D8_JAR" com.android.tools.r8.D8 --release --min-api 26 \
-    --output "$BUILD/d8" "$OUT/egk-$VERSION_NAME.jar" "$OUT/egk-xposed-$VERSION_NAME.jar"
+    --output "$BUILD/d8" "$OUT/egk-$VERSION_NAME.jar"
   [[ -f "$BUILD/d8/classes.dex" ]] || { echo "FAIL: D8 produced no dex" >&2; exit 1; }
 else
   echo "WARN: D8 jar not found ($D8_JAR), skip dex check" >&2
 fi
 
-# 5) 示例编译检查（不打包）
+# 4) 示例编译检查（不打包）
 "$JDK/bin/javac" -encoding UTF-8 --release 8 -Xlint:-options \
-  -classpath "$ANDROID_JAR:$LIBXPOSED_JAR:$OUT/egk-$VERSION_NAME.jar:$OUT/egk-xposed-$VERSION_NAME.jar" \
+  -classpath "$ANDROID_JAR:$OUT/egk-$VERSION_NAME.jar" \
   -d "$BUILD/sample" "$ROOT"/sample/*.java
 
-# 6) 纯 JVM 单测
+# 5) 纯 JVM 单测
 find "$ROOT/tests/src" -name '*.java' | sort > "$BUILD/test-sources.txt"
 "$JDK/bin/javac" -encoding UTF-8 --release 8 -Xlint:-options \
   -classpath "$ANDROID_JAR:$OUT/egk-$VERSION_NAME.jar" \
@@ -103,11 +94,11 @@ for t in EgkBackoffTest EgkConfigTest EgkDiagnosticsTest EgkServiceResolverTest 
       "io.github.elegantgeek.egk.$t"
 done
 
-# 7) SDK 完整工程包（单根 EGK/，含源码与 dist/；skill/ 为独立子项目，不随 SDK 打包；排除 build/ 与私有文件）
+# 6) SDK 完整工程包（单根 EGK/，含源码与 dist/；skill/ 为独立子项目，不随 SDK 打包；排除 build/ 与私有文件）
 PKG=$BUILD/pkg/EGK
 rm -rf "$BUILD/pkg" "$ROOT/egk-v$VERSION_NAME.zip"
 mkdir -p "$PKG"
-cp -a README.md NOTICE.md egk-consumer-rules.pro build.sh version.properties sdk sample tests libs "$PKG"/
+cp -a README.md NOTICE.md egk-consumer-rules.pro build.sh version.properties sdk sample tests "$PKG"/
 mkdir -p "$PKG/dist"
 cp -a "$OUT"/. "$PKG/dist"/
 ( cd "$BUILD/pkg" && zip -q -r "$ROOT/egk-v$VERSION_NAME.zip" EGK )

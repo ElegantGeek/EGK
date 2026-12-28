@@ -136,7 +136,7 @@ public final class EgkConfig {
         return NOTIFICATION_TEXT;
     }
 
-    /** 项目名（通知标题前缀）：普通 App 为自己的项目名；LSPosed 模式为目标 App 的项目名/显示名。 */
+    /** 项目名（通知标题前缀）：普通 App 填自己的项目名。 */
     public String getProjectName() {
         return projectName;
     }
@@ -217,7 +217,7 @@ public final class EgkConfig {
         return fgsType;
     }
 
-    /** 是否配置为自动挑选宿主服务（LSPosed 通用模式）。 */
+    /** 是否配置为自动挑选宿主服务（高级兼容模式）。 */
     public boolean isAutoService() {
         return AUTO_SERVICE_CLASS.equals(serviceClassName);
     }
@@ -288,8 +288,8 @@ public final class EgkConfig {
         }
 
         /**
-         * LSPosed「零配置」通用模式：不指定宿主服务类名，运行时由 {@link EgkServiceResolver}
-         * 通过 PackageManager 从目标 App Manifest 自动挑选最合适的 FGS 组件
+         * 高级兼容模式：不指定前台服务类名，运行时由 {@link EgkServiceResolver}
+         * 通过 PackageManager 从宿主 Manifest 自动挑选最合适的 FGS 组件
          * （内置服务 &gt; specialUse &gt; dataSync &gt; 其他 FGS &gt; 普通 Service）。
          */
         public Builder autoServiceClass() {
@@ -332,7 +332,7 @@ public final class EgkConfig {
 
         /**
          * 设置项目名，用于生成固定标题 {@code <项目名> 服务}；空白值忽略。
-         * 普通 App 填自己的项目名；LSPosed 模块填目标 App 的项目名/显示名（不是模块自身名）。
+         * 普通 App 填自己的项目名。
          */
         public Builder projectName(String value) {
             if (value != null && !value.trim().isEmpty()) {
