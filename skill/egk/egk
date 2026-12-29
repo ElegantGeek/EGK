@@ -1,0 +1,447 @@
+#!/usr/bin/env python3
+"""egk — EGK 纯 SDK 伴随 CLI（机械校验 / 构建包装 / 宿主静态审计）。
+
+退出码：0 通过（可含 WARN）· 1 有 FAIL · 2 用法 / 读取错误。
+"""
+from __future__ import annotations
+
+import argparse
+import io
+import json
+import os
+import re
+import subprocess
+import sys
+import zipfile
+from pathlib import Path
+
+CLI_VERSION = "1.0.0"
+SDK_BASELINE = {"versionName": "5.0.0", "versionCode": "12"}
+WV_BASELINE = {"versionName": "2.0.0", "versionCode": "2", "egkCoreVersion": "5.0.0"}
+
+SKIP_DIRS = {
+    ".git", ".gradle", ".idea", ".kotlin", ".cxx", ".externalNativeBuild",
+    "build", "node_modules", "target", "dist", "captures", ".venv", "__pycache__",
+}
+SOURCE_EXTS = {".java", ".kt"}
+GRADLE_EXTS = {".gradle", ".gradle.kts", ".toml"}
+JAR_RE = re.compile(r"egk-(\d+\.\d+\.\d+)\.(aar|jar)\b")
+WV_JAR_RE = re.compile(r"egk-webview-(\d+\.\d+\.\d+)\.jar\b")
+BAD_XPOSED_RE = re.compile(r"egk-xposed|egk-webview-xposed|libxposed|de\.robv\.android\.xposed|io\.github\.libxposed", re.I)
+MINSDK_PATTERNS = (
+    re.compile(r"\bminSdk\s*=\s*(\d+)"),
+    re.compile(r"\bminSdk\s+(\d+)"),
+    re.compile(r"\bminSdkVersion\s*(?:=|\s)\s*(\d+)"),
+    re.compile(r"\bminSdkVersion\s+['\"](\d+)['\"]"),
+)
+REQUIRED_PERMISSIONS = (
+    "android.permission.FOREGROUND_SERVICE",
+    "android.permission.FOREGROUND_SERVICE_DATA_SYNC",
+    "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
+    "android.permission.POST_NOTIFICATIONS",
+    "android.permission.RECEIVE_BOOT_COMPLETED",
+)
+
+
+def parse_props(path: Path) -> dict[str, str]:
+    props: dict[str, str] = {}
+    for raw in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        props[k.strip()] = v.strip()
+    return props
+
+
+def add_check(checks: list[dict], level: str, cid: str, message: str) -> None:
+    checks.append({"id": cid, "status": level, "message": message})
+
+
+def report(title: str, target: Path, checks: list[dict], as_json: bool) -> int:
+    fails = sum(1 for c in checks if c["status"] == "FAIL")
+    warns = sum(1 for c in checks if c["status"] == "WARN")
+    status = "FAIL" if fails else "PASS"
+    if as_json:
+        print(json.dumps({
+            "tool": "egk",
+            "cliVersion": CLI_VERSION,
+            "command": title,
+            "target": str(target),
+            "status": status,
+            "fails": fails,
+            "warnings": warns,
+            "checks": checks,
+        }, ensure_ascii=False, indent=2))
+    else:
+        print(f"== {title}: {status}（FAIL={fails} WARN={warns}） {target} ==")
+        for c in checks:
+            print(f"  [{c['status']}] {c['id']}: {c['message']}")
+    return 1 if fails else 0
+
+
+def zip_entries(data: bytes) -> list[str]:
+    with zipfile.ZipFile(io.BytesIO(data)) as zf:
+        return zf.namelist()
+
+
+def inspect_classes(entries: list[str]) -> tuple[bool, bool]:
+    has_egk = "io/github/elegantgeek/egk/Egk.class" in entries
+    has_bad = any("EgkXposed" in e or "/xposed/" in e.lower() for e in entries)
+    return has_egk, has_bad
+
+
+def check_src(src: Path, need_webview: bool) -> list[dict]:
+    c: list[dict] = []
+    if not src.is_dir():
+        add_check(c, "FAIL", "src", f"SRC 目录不存在：{src}")
+        return c
+    vp = src / "version.properties"
+    if not vp.is_file():
+        add_check(c, "FAIL", "sdk.version", "缺少 version.properties")
+        return c
+    props = parse_props(vp)
+    sdk_ver = props.get("versionName", "")
+    sdk_code = props.get("versionCode", "")
+    if sdk_ver == SDK_BASELINE["versionName"] and sdk_code == SDK_BASELINE["versionCode"]:
+        add_check(c, "OK", "sdk.version", f"SDK 基线 {sdk_ver}/{sdk_code}")
+    else:
+        add_check(c, "FAIL", "sdk.version",
+                  f"SDK 基线不符：当前 {sdk_ver or '?'}/{sdk_code or '?'}，期望 {SDK_BASELINE['versionName']}/{SDK_BASELINE['versionCode']}")
+
+    dist = src / "dist"
+    aar = dist / f"egk-{sdk_ver}.aar"
+    jar = dist / f"egk-{sdk_ver}.jar"
+    for label, p in (("sdk.aar", aar), ("sdk.jar", jar)):
+        if not p.is_file():
+            add_check(c, "FAIL", label, f"缺少 {p.relative_to(src)}；先运行 egk build {src}")
+        else:
+            add_check(c, "OK", label, f"存在 {p.relative_to(src)}（{p.stat().st_size} B）")
+    if jar.is_file():
+        try:
+            with zipfile.ZipFile(jar) as zf:
+                entries = zf.namelist()
+            has_egk, has_bad = inspect_classes(entries)
+            if has_egk and not has_bad:
+                add_check(c, "OK", "sdk.jar.content", "含 Egk.class 且无 Xposed 类")
+            else:
+                add_check(c, "FAIL", "sdk.jar.content",
+                          f"Egk.class={'有' if has_egk else '缺'}；Xposed 残留={'有' if has_bad else '无'}")
+        except zipfile.BadZipFile:
+            add_check(c, "FAIL", "sdk.jar.content", "jar 无法读取")
+    if aar.is_file():
+        try:
+            with zipfile.ZipFile(aar) as zf:
+                names = zf.namelist()
+                missing = [n for n in ("AndroidManifest.xml", "classes.jar", "proguard.txt") if n not in names]
+                if missing:
+                    add_check(c, "FAIL", "sdk.aar.content", f"AAR 缺少：{', '.join(missing)}")
+                else:
+                    manifest = zf.read("AndroidManifest.xml").decode("utf-8", "replace")
+                    proguard = zf.read("proguard.txt").decode("utf-8", "replace")
+                    classes = zip_entries(zf.read("classes.jar"))
+                    has_egk, has_bad = inspect_classes(classes)
+                    manifest_ok = "EgkKeepAliveService" in manifest
+                    keep_ok = "EgkKeepAliveService" in proguard and "EgkWatchdogJobService" in proguard and "EgkBootReceiver" in proguard
+                    if has_egk and not has_bad and manifest_ok and keep_ok:
+                        add_check(c, "OK", "sdk.aar.content", "AAR 含核心类、内置服务声明与 consumer rules，无 Xposed 残留")
+                    else:
+                        add_check(c, "FAIL", "sdk.aar.content",
+                                  f"核心类={'有' if has_egk else '缺'}，Xposed残留={'有' if has_bad else '无'}，Manifest={'OK' if manifest_ok else '缺服务'}，consumer={'OK' if keep_ok else '缺 keep'}")
+        except zipfile.BadZipFile:
+            add_check(c, "FAIL", "sdk.aar.content", "AAR 无法读取")
+
+    extra = [p.name for p in dist.glob("egk-*") if p.name not in {aar.name, jar.name}] if dist.is_dir() else []
+    if extra:
+        add_check(c, "WARN", "sdk.dist.extra", f"dist 存在当前版本以外的文件：{', '.join(sorted(extra))}")
+    else:
+        add_check(c, "OK", "sdk.dist.clean", "dist 无旧版本残留")
+
+    forbidden_paths = [
+        "sdk/src/xposed",
+        "sample/UniversalEgkSample.java",
+        "egk-webview/sdk/src/xposed",
+    ]
+    hits = [p for p in forbidden_paths if (src / p).exists()]
+    hits += [str(p.relative_to(src)) for p in (src / "libs").glob("libxposed-api-*.jar")] if (src / "libs").is_dir() else []
+    if hits:
+        add_check(c, "FAIL", "sdk.pure", f"发现已移除的 Xposed 残留：{', '.join(hits)}")
+    else:
+        add_check(c, "OK", "sdk.pure", "无 xposed / libxposed 源码或 jar")
+
+    wv = src / "egk-webview"
+    wvp = wv / "version.properties"
+    if not wvp.is_file():
+        add_check(c, "FAIL", "wv.version", "缺少 egk-webview/version.properties")
+    else:
+        wprops = parse_props(wvp)
+        for key, expected in WV_BASELINE.items():
+            actual = wprops.get(key, "")
+            level = "OK" if actual == expected else "FAIL"
+            add_check(c, level, f"wv.{key}", f"EGK WebView {key}={actual or '?'}（期望 {expected}）")
+        wv_jar = wv / "dist" / f"egk-webview-{wprops.get('versionName', '?')}.jar"
+        if wv_jar.is_file():
+            try:
+                with zipfile.ZipFile(wv_jar) as zf:
+                    entries = zf.namelist()
+                has_helper = "io/github/elegantgeek/egk/webview/EgkWebView.class" in entries
+                has_bad = any("xposed" in e.lower() for e in entries)
+                if has_helper and not has_bad:
+                    add_check(c, "OK", "wv.jar", f"存在 {wv_jar.relative_to(src)} 且无 Xposed 残留")
+                else:
+                    add_check(c, "FAIL", "wv.jar", f"helper={'有' if has_helper else '缺'}，Xposed残留={'有' if has_bad else '无'}")
+            except zipfile.BadZipFile:
+                add_check(c, "FAIL", "wv.jar", "EGK WebView jar 无法读取")
+        elif need_webview:
+            add_check(c, "FAIL", "wv.jar", f"缺少 {wv_jar.relative_to(src)}；先运行 egk build {src} --webview")
+        else:
+            add_check(c, "OK", "wv.jar.optional", "未要求 WV；EGK WebView 产物可缺省（需要时再构建）")
+    return c
+
+
+def resolve_src(raw: str | None) -> Path:
+    return Path(raw or ".").expanduser().resolve()
+
+
+def cmd_check_src(args: argparse.Namespace) -> int:
+    src = resolve_src(args.src)
+    checks = check_src(src, args.webview)
+    return report("check-src", src, checks, args.json)
+
+
+def cmd_build(args: argparse.Namespace) -> int:
+    src = resolve_src(args.src)
+    if not (src / "build.sh").is_file():
+        print(f"FAIL: 缺少 {src / 'build.sh'}", file=sys.stderr)
+        return 1
+    print(f"== build EGK: {src} ==")
+    r = subprocess.run(["bash", "build.sh"], cwd=src)
+    if r.returncode != 0:
+        print(f"FAIL: EGK build.sh 退出码 {r.returncode}", file=sys.stderr)
+        return 1
+    if args.webview:
+        wv = src / "egk-webview"
+        if not (wv / "build.sh").is_file():
+            print(f"FAIL: 缺少 {wv / 'build.sh'}", file=sys.stderr)
+            return 1
+        print(f"== build EGK WebView: {wv} ==")
+        r = subprocess.run(["bash", "build.sh"], cwd=wv)
+        if r.returncode != 0:
+            print(f"FAIL: EGK WebView build.sh 退出码 {r.returncode}", file=sys.stderr)
+            return 1
+    checks = check_src(src, args.webview)
+    return report("build + check-src", src, checks, args.json)
+
+
+def iter_project_files(root: Path, exts: set[str]) -> list[Path]:
+    out: list[Path] = []
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
+        for name in filenames:
+            p = Path(dirpath) / name
+            if p.suffix in exts or name == "AndroidManifest.xml" or name.endswith(".gradle") or name.endswith(".gradle.kts"):
+                try:
+                    if p.stat().st_size <= 2 * 1024 * 1024:
+                        out.append(p)
+                except OSError:
+                    pass
+    return out
+
+
+def heuristic_audit(dst: Path, files: list[tuple[Path, str]]) -> list[Path]:
+    """返回与 EGK 集成相关、需要做红线启发式检查的源文件。"""
+    related: list[Path] = []
+    for p, text in files:
+        if p.suffix not in SOURCE_EXTS:
+            continue
+        name = p.name.lower()
+        if "Egk" in text or "egkeepalive" in name or "egk" in name:
+            related.append(p)
+    return related
+
+
+def audit_project(dst: Path) -> list[dict]:
+    c: list[dict] = []
+    if not dst.is_dir():
+        add_check(c, "FAIL", "dst", f"DST 目录不存在：{dst}")
+        return c
+
+    all_files = iter_project_files(dst, SOURCE_EXTS | GRADLE_EXTS | {".xml"})
+    gradle_files = [p for p in all_files if p.name.endswith((".gradle", ".gradle.kts")) or p.name in ("libs.versions.toml", "gradle.properties")]
+    manifest_files = [p for p in all_files if p.name == "AndroidManifest.xml"]
+    source_files = [p for p in all_files if p.suffix in SOURCE_EXTS]
+    rel = lambda p: str(p.relative_to(dst))
+    texts: dict[Path, str] = {}
+    for p in all_files:
+        try:
+            texts[p] = p.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            texts[p] = ""
+    gradle_text = "\n".join(texts.get(p, "") for p in gradle_files)
+    source_text = "\n".join(texts.get(p, "") for p in source_files)
+    manifest_text = "\n".join(texts.get(p, "") for p in manifest_files)
+
+    if not gradle_files and not manifest_files:
+        add_check(c, "FAIL", "android.project", "未发现 Gradle / AndroidManifest.xml，疑似不是 Android 工程")
+        return c
+    if gradle_files:
+        add_check(c, "OK", "gradle", f"发现 {len(gradle_files)} 个 Gradle/配置 文件")
+    else:
+        add_check(c, "WARN", "gradle", "未发现 build.gradle(.kts)；无法核对依赖与 minSdk")
+
+    # minSdk
+    min_values: list[int] = []
+    for p in gradle_files:
+        for pat in MINSDK_PATTERNS:
+            for m in pat.finditer(texts.get(p, "")):
+                min_values.append(int(m.group(1)))
+    if not min_values:
+        add_check(c, "WARN", "minsdk", "未发现数值型 minSdk；确认宿主 minSdk ≥ 26")
+    elif min(min_values) < 26:
+        add_check(c, "FAIL", "minsdk", f"宿主 minSdk={min_values}，必须 ≥ 26")
+    else:
+        add_check(c, "OK", "minsdk", f"宿主 minSdk={max(min_values)}（≥ 26）")
+
+    # Xposed / 禁止依赖
+    bad_refs = []
+    for p in gradle_files:
+        if BAD_XPOSED_RE.search(texts.get(p, "")):
+            bad_refs.append(rel(p))
+    for p in source_files:
+        if BAD_XPOSED_RE.search(texts.get(p, "")):
+            bad_refs.append(rel(p))
+    for p in iter_project_files(dst, {".jar", ".aar"}):
+        if BAD_XPOSED_RE.search(p.name):
+            bad_refs.append(rel(p))
+    if bad_refs:
+        add_check(c, "FAIL", "xposed", f"发现 Xposed/LSPosed 残留：{', '.join(sorted(set(bad_refs))[:8])}")
+    else:
+        add_check(c, "OK", "xposed", "未发现 egk-xposed / libxposed / Xposed Hook")
+
+    # EGK 依赖版本
+    jar_versions = sorted({m.group(1) for m in JAR_RE.finditer(gradle_text)})
+    has_aar = any(m.group(2) == "aar" and m.group(1) == SDK_BASELINE["versionName"] for m in JAR_RE.finditer(gradle_text))
+    has_jar = any(m.group(2) == "jar" and m.group(1) == SDK_BASELINE["versionName"] for m in JAR_RE.finditer(gradle_text))
+    has_coord = re.search(r"io\.github\.elegantgeek\.egk(?!\.webview)", gradle_text) is not None
+    if jar_versions and SDK_BASELINE["versionName"] not in jar_versions and not has_coord:
+        add_check(c, "FAIL", "sdk.dependency", f"EGK 产物版本为 {jar_versions}，期望 {SDK_BASELINE['versionName']}")
+    elif has_aar or has_jar or has_coord:
+        kind = "AAR" if has_aar else ("JAR" if has_jar else "坐标")
+        add_check(c, "OK", "sdk.dependency", f"发现 EGK {SDK_BASELINE['versionName']} 依赖（{kind}）")
+    else:
+        add_check(c, "FAIL", "sdk.dependency", f"未找到 egk-{SDK_BASELINE['versionName']}.aar / .jar 或 io.github.elegantgeek.egk 依赖")
+
+    # Manifest / 权限
+    if not manifest_files:
+        add_check(c, "WARN", "manifest", "未发现 AndroidManifest.xml")
+    elif has_aar:
+        add_check(c, "OK", "manifest.permissions", "使用 AAR 时权限与内置组件由 Manifest 自动合并（无需宿主手抄）")
+    else:
+        missing = [perm for perm in REQUIRED_PERMISSIONS if perm not in manifest_text]
+        if missing:
+            add_check(c, "FAIL", "manifest.permissions", f"非 AAR 接入缺少权限：{', '.join(missing)}")
+        else:
+            add_check(c, "OK", "manifest.permissions", "非 AAR 接入已声明 EGK 所需权限")
+
+    # 代码接入检查
+    has_init = "Egk.init(" in source_text
+    if not has_init:
+        add_check(c, "FAIL", "sdk.init", "未发现 Egk.init( 调用")
+    else:
+        add_check(c, "OK", "sdk.init", "发现 Egk.init( 调用")
+    for cid, token, level, hint in (
+        ("sdk.builtin", "useBuiltInService(", "FAIL", "必须使用 useBuiltInService()"),
+        ("sdk.projectName", "projectName(", "WARN", "应填目标 App 的项目名（TPL 固定模板）"),
+        ("sdk.foreground", "onForegroundActivity(", "WARN", "应在 Activity.onResume 调用 Egk.onForegroundActivity"),
+        ("sdk.powerGuide", "powerGuideSteps(", "WARN", "应提供 Egk.powerGuideSteps() 系统白名单引导入口"),
+    ):
+        if token in source_text:
+            add_check(c, "OK", cid, f"发现 {token}")
+        else:
+            add_check(c, level, cid, hint)
+
+    # WebView
+    uses_wv = "EgkWebView" in source_text
+    wv_versions = sorted({m.group(1) for m in WV_JAR_RE.finditer(gradle_text)})
+    if uses_wv or "egk-webview" in gradle_text:
+        if "egk-webview-xposed" in gradle_text or "EgkWebViewXposed" in source_text:
+            add_check(c, "FAIL", "wv.pure", "EGK WebView 只允许纯 SDK helper，不得使用 Xposed 适配层")
+        elif wv_versions and WV_BASELINE["versionName"] not in wv_versions:
+            add_check(c, "FAIL", "wv.dependency", f"egk-webview 版本为 {wv_versions}，期望 {WV_BASELINE['versionName']}")
+        elif (wv_versions and WV_BASELINE["versionName"] in wv_versions) or "egk-webview" in gradle_text:
+            add_check(c, "OK", "wv.dependency", "发现 EGK WebView 2.0.0 依赖")
+        elif uses_wv:
+            add_check(c, "FAIL", "wv.dependency", "源码引用 EgkWebView 但未发现 egk-webview-2.0.0.jar 依赖")
+        if uses_wv and "pauseIfAllowed" not in source_text and "shouldBlockPause" not in source_text:
+            add_check(c, "WARN", "wv.api", "源码引用 EgkWebView 但未见 pauseIfAllowed / shouldBlockPause")
+    else:
+        add_check(c, "OK", "wv.optional", "未使用 EGK WebView（可选）")
+
+    # 红线启发式：只看与 EGK 相关的源文件，避免误伤宿主无关功能
+    related = heuristic_audit(dst, [(p, texts.get(p, "")) for p in source_files])
+    redline_patterns = (
+        ("wake", re.compile(r"\bWakeLock\b|\bWifiLock\b"), "发现 WakeLock/WifiLock（EGK 禁止用于保活）"),
+        ("audio", re.compile(r"\bAudioRecord\b|\bMediaRecorder\b"), "发现音频保活相关 API（EGK 禁止音频保活）"),
+        ("notification", re.compile(r"NotificationCompat\.Builder|Notification\.Builder"), "发现自建通知（TPL 必须使用 EGK 固定通知模板）"),
+        ("accessibility", re.compile(r"\bAccessibilityService\b"), "发现无障碍服务（EGK 禁止无障碍保活）"),
+    )
+    if not related:
+        add_check(c, "WARN", "redline", "未找到与 EGK 相关的源文件，无法做红线启发式检查")
+    else:
+        for cid, pat, msg in redline_patterns:
+            hits = [rel(p) for p in related if pat.search(texts.get(p, ""))]
+            if hits:
+                add_check(c, "WARN", f"redline.{cid}", f"{msg}：{', '.join(sorted(set(hits))[:5])}")
+        if not any(x.get("id", "").startswith("redline.") for x in c):
+            add_check(c, "OK", "redline", "EGK 相关源文件未命中红线启发式模式")
+
+    if not source_files:
+        add_check(c, "WARN", "source", "未发现 .java/.kt 源文件")
+    else:
+        add_check(c, "OK", "source", f"扫描 {len(source_files)} 个源文件、{len(manifest_files)} 个 Manifest")
+    return c
+
+
+def cmd_audit(args: argparse.Namespace) -> int:
+    dst = Path(args.dst).expanduser().resolve()
+    checks = audit_project(dst)
+    return report("audit", dst, checks, args.json)
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="egk", description="EGK 纯 SDK 伴随 CLI")
+    p.add_argument("--version", action="version", version=f"egk {CLI_VERSION} (EGK {SDK_BASELINE['versionName']}, EGK WebView {WV_BASELINE['versionName']})")
+    sub = p.add_subparsers(dest="command", required=True)
+
+    ps = sub.add_parser("check-src", help="校验 EGK 源码基线、纯 SDK 产物与 EGK WebView 基线")
+    ps.add_argument("src", nargs="?", help="EGK 仓库根（默认当前目录）")
+    ps.add_argument("--webview", action="store_true", help="同时要求 EGK WebView 构建产物存在")
+    ps.add_argument("--json", action="store_true", help="JSON 输出")
+    ps.set_defaults(func=cmd_check_src)
+
+    pb = sub.add_parser("build", help="运行 EGK（及可选 EGK WebView）build.sh 并校验产物")
+    pb.add_argument("src", nargs="?", help="EGK 仓库根（默认当前目录）")
+    pb.add_argument("--webview", action="store_true", help="同时构建 EGK WebView 子项目")
+    pb.add_argument("--json", action="store_true", help="最终校验以 JSON 输出")
+    pb.set_defaults(func=cmd_build)
+
+    pa = sub.add_parser("audit", help="静态审计目标 Android App 的 EGK 纯 SDK 接入")
+    pa.add_argument("dst", help="目标 Android App 工程根")
+    pa.add_argument("--json", action="store_true", help="JSON 输出")
+    pa.set_defaults(func=cmd_audit)
+    return p
+
+
+def main() -> int:
+    args = build_parser().parse_args()
+    try:
+        return args.func(args)
+    except BrokenPipeError:
+        return 0
+    except Exception as exc:  # noqa: BLE001
+        print(f"egk: {type(exc).__name__}: {exc}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())
