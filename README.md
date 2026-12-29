@@ -17,7 +17,7 @@
 - `sdk/src/main/java/io/github/elegantgeek/egk/` — 保活核心、配置、通知、看门狗、全系统系统设置引导；
 - `sample/` — 纯 SDK 接入示例（仅示例，不参与 SDK 打包）；
 - `tests/src/` — 纯 JVM 单测；
-- `skill/egk/` — 仓库内独立维护的对接 Skill 子项目，独立版本；每次 SDK GitHub Release 附带当前 Skill 文件 `egk-skill-<skill版本>.md` 供查看（不写入 SDK 产物与完整工程包）；
+- `skill/egk/` — 仓库内独立维护的对接 Skill 子项目，独立版本；含 `SKILL.md` 与伴随 CLI `egk`（`check-src` / `build` / `audit`）；每次 SDK GitHub Release 附带当前 Skill 文件 `egk-skill-<skill版本>.md` 供查看（不写入 SDK 产物与完整工程包）；
 - `egk-webview/` — 可选独立子项目 **EGK WebView**（纯 SDK WebView 辅助，独立构建与发版，不参与根构建与完整包）；
 - `dist/` — 构建产物；`build.sh` — 一键构建、D8 校验、单测与打包。
 
@@ -38,6 +38,18 @@ bash build.sh
 ```
 
 流程：注入 `EgkBuildInfo` → 编译核心 / AAR（内置 `proguard.txt`）→ 核心库 D8 校验 → 编译 sample → 运行 5 项 JVM 单测 → 打 SDK 完整工程包（含源码与 `dist/`）。
+
+### 伴随 CLI（Skill 配套）
+
+`skill/egk/egk` 是随 Skill 分发的零依赖 Python 3 CLI（安装后命令名 `egk`）：
+
+```bash
+egk check-src <EGK仓库根> [--webview]   # 校验 5.0.0/12、纯 SDK 产物与 WebView 2.0.0 基线
+egk build <EGK仓库根> [--webview]       # 运行 build.sh 并重新校验产物
+egk audit <目标App工程根>                # 静态审计纯 SDK 接入与红线残留
+```
+
+退出码：`0` 通过（`audit` 可含 WARN）、`1` 有 FAIL、`2` 用法/IO 错误。CLI 只做机械校验，`SYS` 系统白名单、Gradle 构建与真机验证仍由 Skill 流程保证。
 
 **验证边界**：编译、核心库 D8、sample 编译、5 项 JVM 单测（`EgkBackoffTest`、`EgkConfigTest`、`EgkDiagnosticsTest`、`EgkServiceResolverTest`、`EgkPowerGuideTest`）通过；尚未在真机 / 模拟器实测，`EgkController` / `EgkWatchdog` 的系统行为目前仅做静态审查，无设备级自动化测试。`specialUse` 前台服务类型在 Google Play 上架时需按要求申报；侧载 / 企业分发可直接使用。
 
