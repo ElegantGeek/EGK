@@ -59,7 +59,7 @@ public final class EgkPowerGuide {
         list.add(new Step("recents",
                 "最近任务加锁",
                 "多任务 / 最近任务界面 → 下拉或长按本应用卡片 → 锁定 / 加锁",
-                "所有系统都建议锁定最近任务卡片，防止被一键清理带走。"));
+                "所有系统都必须锁定最近任务卡片，防止被一键清理带走。"));
         return Collections.unmodifiableList(list);
     }
 

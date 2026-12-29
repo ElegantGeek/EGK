@@ -371,7 +371,7 @@ public final class Egk {
         }
     }
 
-    // ───────────────────────── 服务 Hook 入口 ─────────────────────────
+    // ───────────────────────── 服务接管入口 ─────────────────────────
 
     public static boolean isOurAction(Intent intent) {
         return EgkController.isOurAction(intent);
@@ -394,7 +394,7 @@ public final class Egk {
      * 交由看门狗 / 下次回前台恢复，避免配额耗尽后的紧循环。
      */
     public static void handleServiceTimeout(Service service) {
-        log("egk onTimeout intercepted -> stopSelf for auto-restart");
+        log("egk onTimeout intercepted -> stopSelf; wait for watchdog/foreground");
         EgkController.onTimeout(service, 0, 0);
     }
 

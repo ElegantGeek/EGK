@@ -6,7 +6,7 @@ import android.content.Intent;
 /**
  * EGK 配置。通过 {@link Builder} 构造，必填项只有 {@link #getServiceClassName()}。
  *
- * EGK 3.x 采用纯通知驱动保活：不使用音频、WakeLock、WifiLock，避免额外耗电。
+ * EGK 采用纯通知驱动保活：不使用音频、WakeLock、WifiLock，避免额外耗电。
  *
  * 保活通知使用固定模板，接入方只能设置 {@code projectName}：
  * 标题 {@code <项目名> 服务}、正文 {@code 后台保活运行中}、唯一操作 {@code 停止保活}。
@@ -281,7 +281,7 @@ public final class EgkConfig {
         private long watchdogIntervalMs = 15L * 60L * 1000L;
         private int fgsType = FGS_TYPE_AUTO;
 
-        /** 必填：宿主要接管的前台服务类名（该服务会被 Hook onStartCommand/onDestroy/onTimeout）。 */
+        /** 必填：宿主前台服务类名（由服务接管入口处理 onStartCommand/onDestroy/onTimeout）；普通 App 用 useBuiltInService()。 */
         public Builder serviceClassName(String value) {
             this.serviceClassName = value;
             return this;

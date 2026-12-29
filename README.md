@@ -44,7 +44,7 @@ bash build.sh
 `skill/egk/egk` 是随 Skill 分发的零依赖 Python 3 CLI（安装后命令名 `egk`）：
 
 ```bash
-egk check-src <EGK仓库根> [--webview]   # 校验 5.0.0/12、纯 SDK 产物与 WebView 2.0.0 基线
+egk check-src <EGK仓库根> [--webview]   # 校验 5.0.1/13、纯 SDK 产物与 WebView 2.0.1 基线
 egk build <EGK仓库根> [--webview]       # 运行 build.sh 并重新校验产物
 egk audit <目标App工程根>                # 静态审计纯 SDK 接入与红线残留
 ```
@@ -147,16 +147,22 @@ Egk.openPowerGuideStep(activity, EgkPowerGuide.STEP_AUTO_START); // 自启动（
 
 ## 版本与发布
 
-- 当前版本：**5.0.0**（`versionCode=12`）
+- 当前版本：**5.0.1**（`versionCode=13`）
 - 源码仓库：https://github.com/ElegantGeek/EGK （main）
-- GitHub Releases：https://github.com/ElegantGeek/EGK/releases/tag/v5.0.0
+- GitHub Releases：https://github.com/ElegantGeek/EGK/releases/tag/v5.0.1
 - 本版 SDK 资产：
-  - `egk-5.0.0.aar`
-  - `egk-5.0.0.jar`
-  - `egk-v5.0.0.zip`
-  - `egk-changelog-v5.0.0.md`
-  - `egk-sha256sums-v5.0.0.txt`
-  - `egk-skill-5.0.0.md`
+  - `egk-5.0.1.aar`
+  - `egk-5.0.1.jar`
+  - `egk-v5.0.1.zip`
+  - `egk-changelog-v5.0.1.md`
+  - `egk-sha256sums-v5.0.1.txt`
+  - `egk-skill-5.1.1.md`
+
+### 5.0.1 变更
+
+- `EgkPowerGuide` 最近任务步骤文案明确为「所有系统都必须锁定最近任务卡片」，与全系统白名单前置流程一致；
+- 修复测试版本引用（`EgkDiagnosticsTest` 改用 `Egk.VERSION`），清理 `EgkConfig` / `Egk` 注释中的旧术语；
+- 无 API 或保活行为破坏性变更。
 
 ### 5.0.0 变更（破坏性）
 

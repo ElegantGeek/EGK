@@ -1,6 +1,6 @@
 # EGK WebView
 
-> EGK 的可选独立子项目（产品名 EGK WebView），纯 SDK 辅助组件，依赖 EGK core 5.0.0；EGK 主体不引用、不依赖它，也不随 EGK 发布。不能单独替代 EGK。仅面向普通 App 的纯 SDK 接入，不包含 LSPosed/Xposed 适配层。
+> EGK 的可选独立子项目（产品名 EGK WebView），纯 SDK 辅助组件，依赖 EGK core 5.0.1；EGK 主体不引用、不依赖它，也不随 EGK 发布。不能单独替代 EGK。仅面向普通 App 的纯 SDK 接入，不包含 LSPosed/Xposed 适配层。
 
 ## 功能
 
@@ -16,7 +16,7 @@
 
 ## 构建
 
-先在仓库根目录（EGK 主体）执行 `bash build.sh` 生成 `dist/egk-5.0.0.jar`，再执行：
+先在仓库根目录（EGK 主体）执行 `bash build.sh` 生成 `dist/egk-5.0.1.jar`，再执行：
 
 ```bash
 cd egk-webview
@@ -34,6 +34,6 @@ EgkWebView.pauseIfAllowed(webView);
 
 ## 版本
 
-- EGK WebView：**2.0.0**（`versionCode=2`）
-- 依赖 EGK core：**5.0.0**
-- GitHub Releases：https://github.com/ElegantGeek/EGK/releases/tag/egk-webview-v2.0.0
+- EGK WebView：**2.0.1**（`versionCode=3`）
+- 依赖 EGK core：**5.0.1**
+- GitHub Releases：https://github.com/ElegantGeek/EGK/releases/tag/egk-webview-v2.0.1

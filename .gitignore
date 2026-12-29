@@ -7,7 +7,6 @@ dist/
 *.aab
 *.aar
 *.jar
-!libs/libxposed-api-102.jar
 
 # EGR 私有文件（绝不进 GitHub）
 RELEASE.md

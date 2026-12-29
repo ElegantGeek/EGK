@@ -19,7 +19,8 @@ public class EgkPowerGuideTest {
             throw new AssertionError("battery guide must be all-system prerequisite");
         if (!steps.get(1).description.contains("所有系统")) throw new AssertionError("autostart all-system");
         if (!steps.get(2).path.contains("加锁")) throw new AssertionError("recents lock path");
-        if (!steps.get(2).description.contains("所有系统")) throw new AssertionError("recents all-system");
+        if (!steps.get(2).description.contains("所有系统") || !steps.get(2).description.contains("必须"))
+            throw new AssertionError("recents all-system prerequisite");
         System.out.println("EgkPowerGuideTest OK");
     }
 }

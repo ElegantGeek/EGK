@@ -94,7 +94,7 @@ for t in EgkBackoffTest EgkConfigTest EgkDiagnosticsTest EgkServiceResolverTest 
       "io.github.elegantgeek.egk.$t"
 done
 
-# 6) SDK 完整工程包（单根 EGK/，含源码与 dist/；skill/ 为独立子项目，不随 SDK 打包；排除 build/ 与私有文件）
+# 6) SDK 完整工程包（单根 EGK/，含源码与 dist/；skill/、egk-webview/ 为独立子项目，不随 SDK 打包；排除 build/ 与私有文件）
 PKG=$BUILD/pkg/EGK
 rm -rf "$BUILD/pkg" "$ROOT/egk-v$VERSION_NAME.zip"
 mkdir -p "$PKG"
