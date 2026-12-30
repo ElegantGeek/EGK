@@ -15,9 +15,9 @@ import sys
 import zipfile
 from pathlib import Path
 
-CLI_VERSION = "1.0.1"
-SDK_BASELINE = {"versionName": "5.0.1", "versionCode": "13"}
-WV_BASELINE = {"versionName": "2.0.1", "versionCode": "3", "egkCoreVersion": "5.0.1"}
+CLI_VERSION = "1.0.2"
+SDK_BASELINE = {"versionName": "5.0.2", "versionCode": "14"}
+WV_BASELINE = {"versionName": "2.0.2", "versionCode": "4", "egkCoreVersion": "5.0.2"}
 
 SKIP_DIRS = {
     ".git", ".gradle", ".idea", ".kotlin", ".cxx", ".externalNativeBuild",
@@ -27,7 +27,7 @@ SOURCE_EXTS = {".java", ".kt"}
 GRADLE_EXTS = {".gradle", ".gradle.kts", ".toml"}
 JAR_RE = re.compile(r"egk-(\d+\.\d+\.\d+)\.(aar|jar)\b")
 WV_JAR_RE = re.compile(r"egk-webview-(\d+\.\d+\.\d+)\.jar\b")
-BAD_XPOSED_RE = re.compile(r"egk-xposed|egk-webview-xposed|libxposed|de\.robv\.android\.xposed|io\.github\.libxposed", re.I)
+LEGACY_ADAPTER_RE = re.compile(r"egk-xposed|egk-webview-xposed|libxposed|de\.robv\.android\.xposed|io\.github\.libxposed", re.I)
 MINSDK_PATTERNS = (
     re.compile(r"\bminSdk\s*=\s*(\d+)"),
     re.compile(r"\bminSdk\s+(\d+)"),
@@ -126,10 +126,10 @@ def check_src(src: Path, need_webview: bool) -> list[dict]:
             manifest_ok = (f"Implementation-Version: {sdk_ver}" in mf
                            and f"Build-Number: {sdk_code}" in mf)
             if has_egk and not has_bad and manifest_ok:
-                add_check(c, "OK", "sdk.jar.content", "含 Egk.class、版本 Manifest 且无 Xposed 类")
+                add_check(c, "OK", "sdk.jar.content", "含 Egk.class、版本 Manifest 且无已移除适配层类")
             else:
                 add_check(c, "FAIL", "sdk.jar.content",
-                          f"Egk.class={'有' if has_egk else '缺'}；版本Manifest={'OK' if manifest_ok else '不符'}；Xposed残留={'有' if has_bad else '无'}")
+                          f"Egk.class={'有' if has_egk else '缺'}；版本Manifest={'OK' if manifest_ok else '不符'}；旧适配层残留={'有' if has_bad else '无'}")
         except zipfile.BadZipFile:
             add_check(c, "FAIL", "sdk.jar.content", "jar 无法读取")
     if aar.is_file():
@@ -147,10 +147,10 @@ def check_src(src: Path, need_webview: bool) -> list[dict]:
                     manifest_ok = "EgkKeepAliveService" in manifest
                     keep_ok = "EgkKeepAliveService" in proguard and "EgkWatchdogJobService" in proguard and "EgkBootReceiver" in proguard
                     if has_egk and not has_bad and manifest_ok and keep_ok:
-                        add_check(c, "OK", "sdk.aar.content", "AAR 含核心类、内置服务声明与 consumer rules，无 Xposed 残留")
+                        add_check(c, "OK", "sdk.aar.content", "AAR 含核心类、内置服务声明与 consumer rules，无已移除适配层残留")
                     else:
                         add_check(c, "FAIL", "sdk.aar.content",
-                                  f"核心类={'有' if has_egk else '缺'}，Xposed残留={'有' if has_bad else '无'}，Manifest={'OK' if manifest_ok else '缺服务'}，consumer={'OK' if keep_ok else '缺 keep'}")
+                                  f"核心类={'有' if has_egk else '缺'}，旧适配层残留={'有' if has_bad else '无'}，Manifest={'OK' if manifest_ok else '缺服务'}，consumer={'OK' if keep_ok else '缺 keep'}")
         except zipfile.BadZipFile:
             add_check(c, "FAIL", "sdk.aar.content", "AAR 无法读取")
 
@@ -168,9 +168,19 @@ def check_src(src: Path, need_webview: bool) -> list[dict]:
     hits = [p for p in forbidden_paths if (src / p).exists()]
     hits += [str(p.relative_to(src)) for p in (src / "libs").glob("libxposed-api-*.jar")] if (src / "libs").is_dir() else []
     if hits:
-        add_check(c, "FAIL", "sdk.pure", f"发现已移除的 Xposed 残留：{', '.join(hits)}")
+        add_check(c, "FAIL", "sdk.pure", f"发现已移除的适配层残留：{', '.join(hits)}")
     else:
-        add_check(c, "OK", "sdk.pure", "无 xposed / libxposed 源码或 jar")
+        add_check(c, "OK", "sdk.pure", "无已移除的适配层源码或 jar")
+
+    doc_hits = []
+    for rel in ("README.md", "egk-webview/README.md", "skill/egk/SKILL.md"):
+        dp = src / rel
+        if dp.is_file() and LEGACY_ADAPTER_RE.search(dp.read_text(encoding="utf-8", errors="replace")):
+            doc_hits.append(rel)
+    if doc_hits:
+        add_check(c, "FAIL", "docs.current", f"当前文档/Skill 出现已移除概念：{', '.join(doc_hits)}")
+    else:
+        add_check(c, "OK", "docs.current", "当前 README / Skill 无已移除概念（历史仅 CHANGELOG）")
 
     wv = src / "egk-webview"
     wvp = wv / "version.properties"
@@ -193,9 +203,9 @@ def check_src(src: Path, need_webview: bool) -> list[dict]:
                 wv_manifest_ok = (f"Implementation-Version: {wprops.get('versionName', '?')}" in wmf
                                   and f"Build-Number: {wprops.get('versionCode', '?')}" in wmf)
                 if has_helper and not has_bad and wv_manifest_ok:
-                    add_check(c, "OK", "wv.jar", f"存在 {wv_jar.relative_to(src)}、版本 Manifest 且无 Xposed 残留")
+                    add_check(c, "OK", "wv.jar", f"存在 {wv_jar.relative_to(src)}、版本 Manifest 且无已移除适配层残留")
                 else:
-                    add_check(c, "FAIL", "wv.jar", f"helper={'有' if has_helper else '缺'}，版本Manifest={'OK' if wv_manifest_ok else '不符'}，Xposed残留={'有' if has_bad else '无'}")
+                    add_check(c, "FAIL", "wv.jar", f"helper={'有' if has_helper else '缺'}，版本Manifest={'OK' if wv_manifest_ok else '不符'}，旧适配层残留={'有' if has_bad else '无'}")
             except zipfile.BadZipFile:
                 add_check(c, "FAIL", "wv.jar", "EGK WebView jar 无法读取")
         elif need_webview:
@@ -308,21 +318,21 @@ def audit_project(dst: Path) -> list[dict]:
     else:
         add_check(c, "OK", "minsdk", f"宿主 minSdk={max(min_values)}（≥ 26）")
 
-    # Xposed / 禁止依赖
+    # 旧适配层 / 禁止依赖
     bad_refs = []
     for p in gradle_files:
-        if BAD_XPOSED_RE.search(texts.get(p, "")):
+        if LEGACY_ADAPTER_RE.search(texts.get(p, "")):
             bad_refs.append(rel(p))
     for p in source_files:
-        if BAD_XPOSED_RE.search(texts.get(p, "")):
+        if LEGACY_ADAPTER_RE.search(texts.get(p, "")):
             bad_refs.append(rel(p))
     for p in iter_project_files(dst, {".jar", ".aar"}):
-        if BAD_XPOSED_RE.search(p.name):
+        if LEGACY_ADAPTER_RE.search(p.name):
             bad_refs.append(rel(p))
     if bad_refs:
-        add_check(c, "FAIL", "xposed", f"发现 Xposed/LSPosed 残留：{', '.join(sorted(set(bad_refs))[:8])}")
+        add_check(c, "FAIL", "legacy.adapter", f"发现已移除的适配层引用：{', '.join(sorted(set(bad_refs))[:8])}")
     else:
-        add_check(c, "OK", "xposed", "未发现 egk-xposed / libxposed / Xposed Hook")
+        add_check(c, "OK", "legacy.adapter", "未发现已移除的适配层引用")
 
     # EGK 依赖版本
     jar_versions = sorted({m.group(1) for m in JAR_RE.finditer(gradle_text)})
@@ -380,7 +390,7 @@ def audit_project(dst: Path) -> list[dict]:
     has_wv_dep_text = "egk-webview" in gradle_text
     if uses_wv or has_wv_dep_text:
         if "egk-webview-xposed" in gradle_text or "EgkWebViewXposed" in source_text:
-            add_check(c, "FAIL", "wv.pure", "EGK WebView 只允许纯 SDK helper，不得使用 Xposed 适配层")
+            add_check(c, "FAIL", "wv.pure", "EGK WebView 只允许纯 SDK helper，不得使用已移除适配层")
         elif all_wv_versions and WV_BASELINE["versionName"] not in all_wv_versions:
             add_check(c, "FAIL", "wv.dependency", f"egk-webview 版本为 {all_wv_versions}，期望 {WV_BASELINE['versionName']}")
         elif WV_BASELINE["versionName"] in all_wv_versions or (has_wv_dep_text and WV_BASELINE["versionName"] in gradle_text):
@@ -388,7 +398,7 @@ def audit_project(dst: Path) -> list[dict]:
         elif uses_wv:
             add_check(c, "FAIL", "wv.dependency", f"源码引用 EgkWebView 但未发现 egk-webview-{WV_BASELINE['versionName']}.jar 依赖")
         else:
-            add_check(c, "WARN", "wv.dependency", "发现 egk-webview 依赖但无法解析版本，确认使用 EGK WebView 2.0.1")
+            add_check(c, "WARN", "wv.dependency", f"发现 egk-webview 依赖但无法解析版本，确认使用 EGK WebView {WV_BASELINE['versionName']}")
         if uses_wv and "pauseIfAllowed" not in source_text and "shouldBlockPause" not in source_text:
             add_check(c, "WARN", "wv.api", "源码引用 EgkWebView 但未见 pauseIfAllowed / shouldBlockPause")
     else:
