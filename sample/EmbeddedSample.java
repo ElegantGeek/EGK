@@ -8,7 +8,7 @@ import io.github.elegantgeek.egk.Egk;
 import io.github.elegantgeek.egk.EgkConfig;
 
 /**
- * 纯 SDK（零 Hook）接入示例：普通 Android App 集成 AAR 即可使用，不需要 Root 或额外框架。
+ * 纯 SDK 接入示例：普通 Android App 集成 AAR 即可使用，不需要 Root 或额外框架。
  *
  * 宿主 Manifest 需自行申请（AAR 已自动合并以下声明，仅用 jar 时需手动加）：
  *   FOREGROUND_SERVICE、FOREGROUND_SERVICE_DATA_SYNC、FOREGROUND_SERVICE_SPECIAL_USE、
@@ -26,7 +26,7 @@ public final class EmbeddedSample {
         Egk.addListener(diagnostics -> Log.i(TAG, "state: " + diagnostics));
 
         EgkConfig config = new EgkConfig.Builder()
-                .useBuiltInService()                       // 使用内置 EgkKeepAliveService，无需 Hook
+                .useBuiltInService()                       // 使用内置 EgkKeepAliveService，无需额外适配
                 // 默认自动：内置服务用 specialUse（Android 14+ 本地常驻服务，无 dataSync 6h 超时）
                 // 也可显式指定 foregroundServiceType(EgkConfig.FGS_TYPE_DATA_SYNC)
                 .watchdogEnabled(true)                     // Alarm 心跳 + JobScheduler 持久任务 + 开机恢复

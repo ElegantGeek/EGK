@@ -5,7 +5,7 @@ import android.content.Intent;
 import android.os.IBinder;
 
 /**
- * EGK 内置前台服务（零 Hook / 纯 SDK 模式使用）。
+ * EGK 内置前台服务（纯 SDK 模式使用）。
  *
  * 宿主集成 AAR/jar 后无需自己写 Service：
  * <pre>

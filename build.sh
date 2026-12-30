@@ -98,7 +98,7 @@ done
 PKG=$BUILD/pkg/EGK
 rm -rf "$BUILD/pkg" "$ROOT/egk-v$VERSION_NAME.zip"
 mkdir -p "$PKG"
-cp -a README.md NOTICE.md egk-consumer-rules.pro build.sh version.properties sdk sample tests "$PKG"/
+cp -a README.md CHANGELOG.md NOTICE.md egk-consumer-rules.pro build.sh version.properties sdk sample tests "$PKG"/
 mkdir -p "$PKG/dist"
 cp -a "$OUT"/. "$PKG/dist"/
 ( cd "$BUILD/pkg" && zip -q -r "$ROOT/egk-v$VERSION_NAME.zip" EGK )

@@ -15,7 +15,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 /**
  * EGK（Elegant Geek Keep）统一门面：纯通知驱动的通用 Android 后台保活 SDK。
  *
- * 纯 SDK / 零 Hook 接入：{@code new EgkConfig.Builder().useBuiltInService()...}
+ * 纯 SDK 接入：{@code new EgkConfig.Builder().useBuiltInService()...}
  * + {@link #init(Context, EgkConfig)}，宿主只调 {@link #setEnabled(boolean)} / {@link #onForegroundActivity}。
  *
  * EGK 默认不使用音频、WakeLock、WifiLock；靠前台服务常驻通知 + 通知补发 + 重启看门狗保活。

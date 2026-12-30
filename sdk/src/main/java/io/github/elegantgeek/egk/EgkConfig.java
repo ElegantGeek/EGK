@@ -298,8 +298,8 @@ public final class EgkConfig {
         }
 
         /**
-         * 纯 SDK（零 Hook）模式：使用 EGK 内置的 {@link EgkKeepAliveService} 作为前台服务。
-         * 宿主通过 AAR/jar 集成即可，无需自己声明或 Hook 任何 Service。
+         * 纯 SDK 模式：使用 EGK 内置的 {@link EgkKeepAliveService} 作为前台服务。
+         * 宿主通过 AAR/jar 集成即可，无需自己声明或处理任何 Service。
          */
         public Builder useBuiltInService() {
             this.serviceClassName = EgkKeepAliveService.class.getName();
