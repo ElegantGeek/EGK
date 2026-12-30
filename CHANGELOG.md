@@ -1,5 +1,11 @@
 # EGK 变更记录
 
+## 5.0.3（2026-12-30）
+
+- `EgkPowerGuide` 改为纯通用系统引导：`STEP_BATTERY` 直接用系统标准 `ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` 申请忽略电池优化（失败回落电池优化列表、再回落应用详情）；`STEP_AUTO_START` 优先尝试系统自启动管理页、找不到统一回落应用详情；`STEP_RECENT_LOCK` 仅文字引导；
+- 移除引导文案中的厂商专属路径与提醒；Manifest 增加 `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`；
+- EGK WebView 同步升到 2.0.3（`versionCode=5`，`egkCoreVersion=5.0.3`）；egk Skill / CLI 同步 5.1.3 / 1.0.3。
+
 ## 5.0.2（2026-12-30）
 
 - 仅文档 / 注释与打包整理：当前 README 与 Skill 收敛为当前能力，历史变更移入 `CHANGELOG.md`；清理零 Hook 等旧表述；SDK 完整工程包纳入 `CHANGELOG.md`；
@@ -21,7 +27,7 @@
 
 ## 4.0.1（2026-12-27）
 
-- `EgkPowerGuide` 改为全系统通用表述，三步引导适用于所有 Android 系统；ColorOS 仍优先跳转，其他系统回落应用详情与通用文字路径；
+- `EgkPowerGuide` 改为全系统通用表述，三步引导适用于所有 Android 系统；早期版本曾对个别系统优先跳转，其他系统回落应用详情与通用文字路径；
 - 文档明确系统白名单配置是所有系统、所有接入模式的保活验证前置，必须先完成再测试 / 判定失败；
 - 无 API 或保活行为破坏性变更。
 

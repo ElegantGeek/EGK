@@ -47,7 +47,7 @@ public final class EmbeddedSample {
         Egk.onForegroundActivity(activity, Egk.isEnabled());
     }
 
-    /** 系统设置引导：0 电池后台行为 / 1 自启动 / 2 最近任务加锁（展示 Egk.powerGuideSteps()）。 */
+    /** 系统设置引导：0 申请允许后台运行 / 1 允许自启动 / 2 最近任务加锁（展示 Egk.powerGuideSteps()）。 */
     public static void openPowerGuide(Activity activity, int step) {
         if (!Egk.openPowerGuideStep(activity, step)) {
             Log.i(TAG, "请按引导手动设置：" + Egk.powerGuideSteps().get(step).path);

@@ -5,7 +5,7 @@
 
 - **纯 SDK**：引入 `egk-<版本>.aar`，在 `Application.onCreate` 初始化即可使用内置 `EgkKeepAliveService`；SDK 随宿主 App 运行，保活宿主 App 本身。
 - **固定通知模板**：标题 `<项目名> 服务`、正文 `后台保活运行中`、展开后唯一操作 `停止保活`；不提供自定义标题 / 正文 / 按钮 / 额外操作。`.projectName(...)` 填宿主自己的项目名。
-- **纯通知驱动保活**：前台服务常驻通知 + 屏幕感知通知补发 + 服务被清理后退避重启 + AlarmManager / JobScheduler / 开机看门狗 + 全系统三步系统设置引导（ColorOS 优先跳转）。
+- **纯通知驱动保活**：前台服务常驻通知 + 屏幕感知通知补发 + 服务被清理后退避重启 + AlarmManager / JobScheduler / 开机看门狗 + 全系统三步通用系统设置引导（直接申请忽略电池优化；自启动优先系统页、失败回落应用详情）。
 - **零音频 / 零 WakeLock / 零 WifiLock**：不使用音频保活、WakeLock、WifiLock，避免持续占用音频通路与阻止 CPU 休眠，无 root / 无障碍依赖。
 - **通用化核心**：`io.github.elegantgeek.egk`（Android Java 8 字节码，minSdk 26，零第三方依赖）。
 - **可选 EGK WebView 子项目**：纯 SDK WebView 暂停辅助，独立维护、独立发布。
@@ -43,7 +43,7 @@ bash build.sh
 `skill/egk/egk` 是随 Skill 分发的零依赖 Python 3 CLI（安装后命令名 `egk`）：
 
 ```bash
-egk check-src <EGK仓库根> [--webview]   # 校验 5.0.2/14、纯 SDK 产物与 WebView 2.0.2 基线
+egk check-src <EGK仓库根> [--webview]   # 校验 5.0.3/15、纯 SDK 产物与 WebView 2.0.3 基线
 egk build <EGK仓库根> [--webview]       # 运行 build.sh 并重新校验产物
 egk audit <目标App工程根>                # 静态审计纯 SDK 接入与红线残留
 ```
@@ -80,6 +80,7 @@ Egk.setEnabled(true);
 <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 <uses-permission android:name="android.permission.POST_NOTIFICATIONS" /> <!-- Android 13+ 运行时申请 -->
 <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+<uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" /> <!-- 直接申请忽略电池优化 -->
 ```
 
 系统设置引导示例：
@@ -88,12 +89,12 @@ Egk.setEnabled(true);
 for (EgkPowerGuide.Step step : Egk.powerGuideSteps()) {
     // 展示 step.title / step.path / step.description
 }
-Egk.openPowerGuideStep(activity, EgkPowerGuide.STEP_BATTERY);    // 电池/后台行为
-Egk.openPowerGuideStep(activity, EgkPowerGuide.STEP_AUTO_START); // 自启动（失败回落应用详情）
+Egk.openPowerGuideStep(activity, EgkPowerGuide.STEP_BATTERY);    // 直接申请忽略电池优化（系统授权弹窗）
+Egk.openPowerGuideStep(activity, EgkPowerGuide.STEP_AUTO_START); // 优先系统自启动页，失败回落应用详情
 // STEP_RECENT_LOCK 无系统跳转入口，直接展示文字路径
 ```
 
-> **所有系统都必须先完成这三步再验证保活**：允许后台运行 / 关闭省电优化（电池优化设为不优化）、允许自启动、最近任务加锁；ColorOS 还要检查应用速冻 / 睡眠待机限制。未走完系统白名单配置前，后台被冻结或请求超时不能判定为 EGK 失效。
+> **所有系统都必须先完成这三步再验证保活**：允许后台运行 / 关闭省电优化（电池优化设为不优化）、允许自启动、最近任务加锁。未走完系统白名单配置前，后台被冻结或请求超时不能判定为 EGK 失效。
 
 完整示例见 `sample/EmbeddedSample.java`。
 
@@ -104,7 +105,7 @@ Egk.openPowerGuideStep(activity, EgkPowerGuide.STEP_AUTO_START); // 自启动（
 2. **屏幕感知通知监控**：亮屏每 2 秒（可配）用 `getActiveNotifications()` 检查，通知被划掉立即重发；熄屏暂停轮询、不持有 WakeLock，收到 `ACTION_SCREEN_ON` 立刻补查；通知总开关或通道关闭时按 `2s → 4s → … → 60s` 退避。
 3. **服务被清理后重启**：`onDestroy` 时开关仍开启则按 `800ms → 1.6s → … → 60s`、最多 5 次重新拉起；显式 `stop()` / `ACTION_STOP` 置停止标记，不会被 `onDestroy` 自动复活。
 4. **看门狗兜底**：AlarmManager 15 分钟心跳 + JobScheduler 持久周期任务（仅内置服务）+ `BOOT_COMPLETED` / `MY_PACKAGE_REPLACED` 恢复；`onTaskRemoved` 时重新布防。
-5. **全系统系统设置引导（ColorOS 优先跳转）**：`EgkPowerGuide` 提供三步——允许后台运行 / 关闭省电优化、允许自启动、最近任务加锁；配置前置要求见上节。
+5. **全系统通用系统设置引导**：`EgkPowerGuide` 提供三步——允许后台运行（直接申请忽略电池优化）、允许自启动（优先系统自启动管理页，失败回落应用详情）、最近任务加锁；引导文案不含厂商专属路径，配置前置要求见上节。
 
 ### 配置项（EgkConfig.Builder）
 
@@ -139,19 +140,20 @@ Egk.openPowerGuideStep(activity, EgkPowerGuide.STEP_AUTO_START); // 自启动（
 - 多进程宿主只在主进程 `init`。
 - AAR 已内置 consumer `proguard.txt`；直接使用核心 jar 时请手动引用 `egk-consumer-rules.pro`。
 - Android 12+ 的后台 FGS 启动限制无法仅靠 SDK 绕过：没有精确闹钟权限时 AlarmManager 只做非精确兜底；系统白名单、自启动与前台恢复仍是关键。
+- 直接申请忽略电池优化使用 Android 标准 `ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`，需声明 `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`；Google Play 上架对该权限有政策限制，侧载 / 企业分发可直接使用。
 - 本 SDK 只做后台保活，不处理宿主业务逻辑或 UI。
 
 ## 版本与发布
 
-- 当前版本：**5.0.2**（`versionCode=14`）
+- 当前版本：**5.0.3**（`versionCode=15`）
 - 源码仓库：https://github.com/ElegantGeek/EGK （main）
-- GitHub Releases：https://github.com/ElegantGeek/EGK/releases/tag/v5.0.2
+- GitHub Releases：https://github.com/ElegantGeek/EGK/releases/tag/v5.0.3
 - 本版 SDK 资产：
-  - `egk-5.0.2.aar`
-  - `egk-5.0.2.jar`
-  - `egk-v5.0.2.zip`
-  - `egk-changelog-v5.0.2.md`
-  - `egk-sha256sums-v5.0.2.txt`
-  - `egk-skill-5.1.2.md`
-- egk Skill / CLI Release：https://github.com/ElegantGeek/EGK/releases/tag/egk-skill-v5.1.2
+  - `egk-5.0.3.aar`
+  - `egk-5.0.3.jar`
+  - `egk-v5.0.3.zip`
+  - `egk-changelog-v5.0.3.md`
+  - `egk-sha256sums-v5.0.3.txt`
+  - `egk-skill-5.1.3.md`
+- egk Skill / CLI Release：https://github.com/ElegantGeek/EGK/releases/tag/egk-skill-v5.1.3
 - 历史变更见 [`CHANGELOG.md`](CHANGELOG.md)。

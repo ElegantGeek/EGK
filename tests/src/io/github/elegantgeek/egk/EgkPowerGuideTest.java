@@ -12,12 +12,18 @@ public class EgkPowerGuideTest {
                 throw new AssertionError("empty title " + i);
             if (steps.get(i).path == null || !steps.get(i).path.contains("→"))
                 throw new AssertionError("path missing arrow " + i);
+            String text = steps.get(i).title + steps.get(i).path + steps.get(i).description;
+            if (text.matches("(?s).*(ColorOS|OPPO|OnePlus|MIUI|HyperOS|EMUI|HarmonyOS|vivo|iQOO|Flyme|Samsung|三星).*"))
+                throw new AssertionError("vendor-specific guide text at step " + i);
         }
-        if (!steps.get(0).path.contains("完全允许后台行为")) throw new AssertionError("ColorOS battery path");
-        if (!steps.get(0).description.contains("所有系统")
+        if (!steps.get(0).title.contains("后台运行")
+                || !steps.get(0).path.contains("申请")
+                || !steps.get(0).description.contains("所有系统")
                 || !steps.get(0).description.contains("EGK 失效"))
-            throw new AssertionError("battery guide must be all-system prerequisite");
-        if (!steps.get(1).description.contains("所有系统")) throw new AssertionError("autostart all-system");
+            throw new AssertionError("battery guide must request background access generically");
+        if (!steps.get(1).path.contains("应用详情")
+                || !steps.get(1).description.contains("所有系统"))
+            throw new AssertionError("autostart guide must fall back to app details");
         if (!steps.get(2).path.contains("加锁")) throw new AssertionError("recents lock path");
         if (!steps.get(2).description.contains("所有系统") || !steps.get(2).description.contains("必须"))
             throw new AssertionError("recents all-system prerequisite");

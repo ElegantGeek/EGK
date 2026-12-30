@@ -315,12 +315,12 @@ public final class Egk {
         return EgkController.resolveServiceClassName(ctx, cfg);
     }
 
-    /** 所有系统通用的 3 步系统设置引导（ColorOS 优先跳转）：电池后台行为、自启动、最近任务加锁。 */
+    /** 所有系统通用的 3 步系统设置引导：允许后台运行、允许自启动、最近任务加锁。 */
     public static List<EgkPowerGuide.Step> powerGuideSteps() {
         return EgkPowerGuide.steps();
     }
 
-    /** 打开某一步系统引导；返回 false 时由宿主直接展示 {@link EgkPowerGuide.Step#path}。 */
+    /** 打开某一步系统引导（后台运行申请忽略电池优化；自启动优先系统页、失败回落应用详情）；返回 false 时由宿主直接展示 {@link EgkPowerGuide.Step#path}。 */
     public static boolean openPowerGuideStep(Context context, int step) {
         return EgkPowerGuide.openStep(context, step);
     }
